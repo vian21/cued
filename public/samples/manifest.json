@@ -1,0 +1,286 @@
+{
+  "guides": {
+    "en": {
+      "label": "English",
+      "sections": {
+        "acapella": "guides/en/sections/acapella.wav",
+        "breakdown": "guides/en/sections/breakdown.wav",
+        "bridge-1": "guides/en/sections/bridge-1.wav",
+        "bridge-2": "guides/en/sections/bridge-2.wav",
+        "bridge-3": "guides/en/sections/bridge-3.wav",
+        "bridge-4": "guides/en/sections/bridge-4.wav",
+        "bridge": "guides/en/sections/bridge.wav",
+        "chorus-1": "guides/en/sections/chorus-1.wav",
+        "chorus-2": "guides/en/sections/chorus-2.wav",
+        "chorus-3": "guides/en/sections/chorus-3.wav",
+        "chorus-4": "guides/en/sections/chorus-4.wav",
+        "chorus": "guides/en/sections/chorus.wav",
+        "ending": "guides/en/sections/ending.wav",
+        "exhortation": "guides/en/sections/exhortation.wav",
+        "instrumental": "guides/en/sections/instrumental.wav",
+        "interlude": "guides/en/sections/interlude.wav",
+        "intro": "guides/en/sections/intro.wav",
+        "outro": "guides/en/sections/outro.wav",
+        "post-chorus": "guides/en/sections/post-chorus.wav",
+        "pre-chorus-1": "guides/en/sections/pre-chorus-1.wav",
+        "pre-chorus-2": "guides/en/sections/pre-chorus-2.wav",
+        "pre-chorus-3": "guides/en/sections/pre-chorus-3.wav",
+        "pre-chorus-4": "guides/en/sections/pre-chorus-4.wav",
+        "pre-chorus": "guides/en/sections/pre-chorus.wav",
+        "rap": "guides/en/sections/rap.wav",
+        "refrain": "guides/en/sections/refrain.wav",
+        "solo": "guides/en/sections/solo.wav",
+        "tag": "guides/en/sections/tag.wav",
+        "turnaround": "guides/en/sections/turnaround.wav",
+        "vamp": "guides/en/sections/vamp.wav",
+        "verse-1": "guides/en/sections/verse-1.wav",
+        "verse-2": "guides/en/sections/verse-2.wav",
+        "verse-3": "guides/en/sections/verse-3.wav",
+        "verse-4": "guides/en/sections/verse-4.wav",
+        "verse-5": "guides/en/sections/verse-5.wav",
+        "verse-6": "guides/en/sections/verse-6.wav",
+        "verse": "guides/en/sections/verse.wav"
+      },
+      "counts": {
+        "1": "guides/en/counts/1.wav",
+        "2": "guides/en/counts/2.wav",
+        "3": "guides/en/counts/3.wav",
+        "4": "guides/en/counts/4.wav",
+        "5": "guides/en/counts/5.wav",
+        "6": "guides/en/counts/6.wav",
+        "7": "guides/en/counts/7.wav"
+      },
+      "cues": {
+        "ad-lib": {
+          "label": "Ad Lib",
+          "file": "guides/en/cues/ad-lib.wav"
+        },
+        "all-in": {
+          "label": "All In",
+          "file": "guides/en/cues/all-in.wav"
+        },
+        "bass": {
+          "label": "Bass",
+          "file": "guides/en/cues/bass.wav"
+        },
+        "big-ending": {
+          "label": "Big Ending",
+          "file": "guides/en/cues/big-ending.wav"
+        },
+        "break": {
+          "label": "Break",
+          "file": "guides/en/cues/break.wav"
+        },
+        "build": {
+          "label": "Build",
+          "file": "guides/en/cues/build.wav"
+        },
+        "drums-in": {
+          "label": "Drums In",
+          "file": "guides/en/cues/drums-in.wav"
+        },
+        "drums": {
+          "label": "Drums",
+          "file": "guides/en/cues/drums.wav"
+        },
+        "hits": {
+          "label": "Hits",
+          "file": "guides/en/cues/hits.wav"
+        },
+        "hold": {
+          "label": "Hold",
+          "file": "guides/en/cues/hold.wav"
+        },
+        "key-change-down": {
+          "label": "Key Change Down",
+          "file": "guides/en/cues/key-change-down.wav"
+        },
+        "key-change-up": {
+          "label": "Key Change Up",
+          "file": "guides/en/cues/key-change-up.wav"
+        },
+        "keys": {
+          "label": "Keys",
+          "file": "guides/en/cues/keys.wav"
+        },
+        "last-time": {
+          "label": "Last Time",
+          "file": "guides/en/cues/last-time.wav"
+        },
+        "slowly-build": {
+          "label": "Slowly Build",
+          "file": "guides/en/cues/slowly-build.wav"
+        },
+        "softly": {
+          "label": "Softly",
+          "file": "guides/en/cues/softly.wav"
+        },
+        "swell": {
+          "label": "Swell",
+          "file": "guides/en/cues/swell.wav"
+        },
+        "worship-freely": {
+          "label": "Worship Freely",
+          "file": "guides/en/cues/worship-freely.wav"
+        }
+      }
+    },
+    "fr": {
+      "label": "Français",
+      "sections": {
+        "acapella": "guides/fr/sections/acapella.wav",
+        "breakdown": "guides/fr/sections/breakdown.wav",
+        "bridge-1": "guides/fr/sections/bridge-1.wav",
+        "bridge-2": "guides/fr/sections/bridge-2.wav",
+        "bridge-3": "guides/fr/sections/bridge-3.wav",
+        "bridge-4": "guides/fr/sections/bridge-4.wav",
+        "bridge": "guides/fr/sections/bridge.wav",
+        "chorus-1": "guides/fr/sections/chorus-1.wav",
+        "chorus-2": "guides/fr/sections/chorus-2.wav",
+        "chorus-3": "guides/fr/sections/chorus-3.wav",
+        "chorus-4": "guides/fr/sections/chorus-4.wav",
+        "chorus": "guides/fr/sections/chorus.wav",
+        "ending": "guides/fr/sections/ending.wav",
+        "exhortation": "guides/fr/sections/exhortation.wav",
+        "instrumental": "guides/fr/sections/instrumental.wav",
+        "interlude": "guides/fr/sections/interlude.wav",
+        "intro": "guides/fr/sections/intro.wav",
+        "outro": "guides/fr/sections/outro.wav",
+        "post-chorus": "guides/fr/sections/post-chorus.wav",
+        "pre-chorus-1": "guides/fr/sections/pre-chorus-1.wav",
+        "pre-chorus-2": "guides/fr/sections/pre-chorus-2.wav",
+        "pre-chorus-3": "guides/fr/sections/pre-chorus-3.wav",
+        "pre-chorus-4": "guides/fr/sections/pre-chorus-4.wav",
+        "pre-chorus": "guides/fr/sections/pre-chorus.wav",
+        "rap": "guides/fr/sections/rap.wav",
+        "refrain": "guides/fr/sections/refrain.wav",
+        "solo": "guides/fr/sections/solo.wav",
+        "tag": "guides/fr/sections/tag.wav",
+        "turnaround": "guides/fr/sections/turnaround.wav",
+        "vamp": "guides/fr/sections/vamp.wav",
+        "verse-1": "guides/fr/sections/verse-1.wav",
+        "verse-2": "guides/fr/sections/verse-2.wav",
+        "verse-3": "guides/fr/sections/verse-3.wav",
+        "verse-4": "guides/fr/sections/verse-4.wav",
+        "verse-5": "guides/fr/sections/verse-5.wav",
+        "verse-6": "guides/fr/sections/verse-6.wav",
+        "verse": "guides/fr/sections/verse.wav"
+      },
+      "counts": {
+        "1": "guides/fr/counts/1.wav",
+        "2": "guides/fr/counts/2.wav",
+        "3": "guides/fr/counts/3.wav",
+        "4": "guides/fr/counts/4.wav",
+        "5": "guides/fr/counts/5.wav",
+        "6": "guides/fr/counts/6.wav"
+      },
+      "cues": {
+        "bass": {
+          "label": "Bass",
+          "file": "guides/fr/cues/bass.wav"
+        },
+        "break": {
+          "label": "Break",
+          "file": "guides/fr/cues/break.wav"
+        },
+        "drums-in": {
+          "label": "Drums In",
+          "file": "guides/fr/cues/drums-in.wav"
+        },
+        "drums": {
+          "label": "Drums",
+          "file": "guides/fr/cues/drums.wav"
+        },
+        "guitar": {
+          "label": "Guitar",
+          "file": "guides/fr/cues/guitar.wav"
+        },
+        "hits": {
+          "label": "Hits",
+          "file": "guides/fr/cues/hits.wav"
+        },
+        "hold": {
+          "label": "Hold",
+          "file": "guides/fr/cues/hold.wav"
+        },
+        "keys": {
+          "label": "Keys",
+          "file": "guides/fr/cues/keys.wav"
+        },
+        "swell": {
+          "label": "Swell",
+          "file": "guides/fr/cues/swell.wav"
+        }
+      }
+    }
+  },
+  "clicks": {
+    "blip": {
+      "label": "Blip",
+      "accents": "clicks/blip/accents.wav",
+      "eighth": "clicks/blip/eighth.wav",
+      "quarter": "clicks/blip/quarter.wav",
+      "sixteenth": "clicks/blip/sixteenth.wav"
+    },
+    "classic": {
+      "label": "Classic",
+      "accents": "clicks/classic/accents.wav",
+      "eighth": "clicks/classic/eighth.wav",
+      "quarter": "clicks/classic/quarter.wav",
+      "sixteenth": "clicks/classic/sixteenth.wav"
+    },
+    "cowbell": {
+      "label": "Cowbell",
+      "accents": "clicks/cowbell/accents.wav",
+      "eighth": "clicks/cowbell/eighth.wav",
+      "quarter": "clicks/cowbell/quarter.wav",
+      "sixteenth": "clicks/cowbell/sixteenth.wav"
+    },
+    "digital": {
+      "label": "Digital",
+      "accents": "clicks/digital/accents.wav",
+      "sixteenth": "clicks/digital/sixteenth.wav"
+    },
+    "gentle": {
+      "label": "Gentle",
+      "accents": "clicks/gentle/accents.wav",
+      "eighth": "clicks/gentle/eighth.wav",
+      "quarter": "clicks/gentle/quarter.wav",
+      "sixteenth": "clicks/gentle/sixteenth.wav"
+    },
+    "percussive": {
+      "label": "Percussive",
+      "accents": "clicks/percussive/accents.wav",
+      "eighth": "clicks/percussive/eighth.wav",
+      "quarter": "clicks/percussive/quarter.wav",
+      "sixteenth": "clicks/percussive/sixteenth.wav"
+    },
+    "saw": {
+      "label": "Saw",
+      "accents": "clicks/saw/accents.wav",
+      "eighth": "clicks/saw/eighth.wav",
+      "quarter": "clicks/saw/quarter.wav"
+    },
+    "woodblock": {
+      "label": "Woodblock",
+      "accents": "clicks/woodblock/accents.wav",
+      "eighth": "clicks/woodblock/eighth.wav",
+      "quarter": "clicks/woodblock/quarter.wav",
+      "sixteenth": "clicks/woodblock/sixteenth.wav"
+    }
+  },
+  "drones": {
+    "A#": "drones/as.m4a",
+    "A": "drones/a.m4a",
+    "B": "drones/b.m4a",
+    "C#": "drones/cs.m4a",
+    "C": "drones/c.m4a",
+    "D#": "drones/ds.m4a",
+    "D": "drones/d.m4a",
+    "E": "drones/e.m4a",
+    "F#": "drones/fs.m4a",
+    "F": "drones/f.m4a",
+    "G#": "drones/gs.m4a",
+    "G": "drones/g.m4a"
+  }
+}
