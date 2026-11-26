@@ -1,149 +1,108 @@
 # Cued
 
-A cue and guide creator for worship leaders to streamline communication with music directors
-on section arrangements, guides, and DAW exports. Cued is a planning tool, not a live
-performance engine — the exported project is used in a DAW during rehearsal.
+Cued is a cue and guide creator for worship leaders. They use it to plan Section arrangements, guide tracks, and DAW exports for rehearsal. Cued is a planning tool, not a live performance engine: the music director plays the exported project in a DAW.
+
+This file is the glossary. Use these terms in code, UI copy, and docs. Product scope and architecture are in [docs/plan.md](docs/plan.md). Decisions are recorded in [docs/adr/](docs/adr/).
 
 ## Language
 
-### Core domain
+### Core Domain
 
 **Song**:
-An audio recording with associated metadata (BPM, key, time signature, sections, arrangements).
-A Song can belong to many Setlists.
+An audio recording with musical metadata (BPM, key, time signature, Tempo Map), its Sections, and an Arrangement.
 _Avoid_: Track, piece, file.
 
 **Setlist**:
-An ordered collection of Songs for a service or event. Songs play sequentially with a configurable
-gap during preview. A Setlist exports as a single DAW project.
+An ordered collection of Songs for a service or event, with a gap between consecutive Songs.
 _Avoid_: Playlist, service plan.
 
 **Arrangement**:
-The ordered sequence of Sections that defines how a Song is structured. A Song can have multiple
-Arrangements (e.g. "Full Band", "Acoustic"). Each Arrangement is a list of Arrangement Items.
+The ordered list of Arrangement Items that defines how a Song is played in rehearsal.
 _Avoid_: Structure, flow, plan.
 
 **Arrangement Item**:
-A placement of a Section in an Arrangement, with its own repeat count. The same Section can appear
-multiple times in an Arrangement with different repeat counts (e.g. Verse (x2), Chorus (x1),
-Verse (x1)).
-_Avoid_: Block, row, entry.
+One placement of a specific Section in an Arrangement, with a repeat count. The same Section can be placed more than once.
+_Avoid_: Block (a "block" is only how an Arrangement Item looks in the Arrangement View), row, entry.
 
 **Section**:
-A named structural unit of a Song (e.g. "Verse 1", "Chorus", "Bridge"). A Section is defined by
-the region between two consecutive Cut Markers on the timeline. A Section has exactly one Cut
-(start marker) and shares its end boundary with the next Section's start marker. Sections are
-auto-numbered intrinsically (by their order in the original song): the first appearance of "Verse"
-is "Verse 1", the second is "Verse 2", regardless of arrangement order.
+A region of Song audio between two consecutive Cut Markers. Each Section has a Section Type and a Section Name, and keeps a stable identity across marker edits.
 _Avoid_: Part, segment, region.
 
+**Section Type**:
+The musical category of a Section, such as Intro, Verse, Pre Chorus, Chorus, Bridge, Instrumental, Vamp, Tag, Ending, or Outro (19 types; they match the Guide Vocal samples). It sets the default Section Name and the color, and it is the fallback for choosing a Guide Vocal sample.
+_Avoid_: Section label, cue type.
+
+**Section Name**:
+The name users see on a Section. It defaults to the Section Type. Users may change it, for example to "Chorus 1". Cued does not number Sections automatically.
+_Avoid_: Label, title.
+
 **Cut Marker**:
-A boundary point placed on the waveform timeline. Two consecutive Cut Markers define one Section.
-Markers are shared: the end of one Section is the start of the next, forming a contiguous
-partition of the audio. Cut Markers snap to the bar grid by default.
+A boundary point on the waveform. The Cut Markers split the Song audio into consecutive regions with no gaps or overlaps. Song start and Song end are fixed boundaries. Cut Markers snap to bars by default.
 _Avoid_: Split point, slice, break.
 
-**Blank Section**:
-A placeholder Section with a user-defined number of bars but no audio. Used for planning sections
-not present in the original recording (e.g. planned instrumental solos). Guides continue through
-Blank Sections.
+**Section Extension**:
+Extra bars added after a Section's audio when the rehearsal needs that Section to run longer than the recording. The Audio lane is silent during the extension, but the Guide Tracks keep playing.
+_Avoid_: Blank Section, empty section.
 
 ### Views
 
+**Cut Mode**:
+The mode opened after Import. The Cut tool is active, and the user places Cut Markers to define Sections.
+
 **Arrangement View**:
-Horizontal block-based layout showing the Section sequence. Each block displays the Section name,
-repeat count, duration in bars, and color coding by Section type (Verse=blue, Chorus=red, etc.).
-Blocks can be dragged to reorder. Two-way synced with the Timeline View.
+A horizontal row of blocks, one per Arrangement Item. Each block shows the Section Name, repeat count, length in bars, and Section Type color. The user changes order and repeat counts here.
 
 **Timeline View**:
-Beat/bar-based detailed view showing the audio waveform, beat ruler, Section labels, Cut Markers,
-playhead, and Track Lanes. Supports continuous zoom, drag-to-reorder, resize, split, and merge.
-
-**Cut Mode**:
-The mode entered automatically after a Song is loaded. The Cut tool is active by default.
-User clicks at bar boundaries to place Cut Markers, defining Sections. Alternates with
-Arrangement View and Timeline View via tabs.
+A bar-and-beat view of the waveform, beat ruler, Cut Markers, playhead, Section Names, and Track Lanes. The user makes precise timing edits here.
 
 ### Tracks
 
 **Track Lane**:
-A visual and playback lane in the Timeline View. Four fixed lanes:
-- **Audio**: The original Song audio or silence (if muted or during Blank Sections).
-- **Metronome**: Sampled click sounds at the Song's BPM and time signature.
-- **Drone**: Pre-recorded pad sample in the Song's key. Auto-switches key when transposed.
-- **Guide Vocal**: Pre-recorded voice announcing Section name and count-in. Custom Section names
-  produce silence (no TTS fallback).
-
-Each Track Lane has independent mute/solo.
+A lane for display and playback in the Timeline View. Each lane has its own mute and solo. There are four fixed lanes:
+- **Audio**: the Song audio. It is silent while muted and during a Section Extension.
+- **Metronome**: a click that follows the Tempo Map and time signature.
+- **Drone**: a pad sample in the Song's key (or in the transposed key).
+- **Guide Vocal**: recorded spoken cues in English or French. They announce Section Names, Count-Ins, and Dynamic Cues. The sample is chosen by exact Section Name first ("Chorus 2"), then by Section Type ("Chorus"). If neither exists, the cue is silent. There is no text-to-speech.
 
 **Guide Track**:
-Any non-audio Track Lane: Metronome, Drone, or Guide Vocal. Collectively called "guides."
+Any Track Lane except Audio: Metronome, Drone, or Guide Vocal.
+_Avoid_: Guide.
+
+**Dynamic Cue**:
+A spoken performance instruction such as "All In", "Build", "Last Time", or "Key Change Up". It is placed at a bar inside an Arrangement Item and plays on the Guide Vocal lane.
+_Avoid_: Cue (by itself), instruction.
 
 **Count-In**:
-The transitional bar(s) at the end of one Section that announces the next Section name and counts
-into it. Embedded in the Guide Vocal track. Duration is configurable (1-2 bars) depending on tempo.
-Pattern: "[Section Name]... 2, 3, 4" (or "1, 2, 3, 4" for 2-bar count-ins).
+A Guide Vocal cue that announces the next Section and counts into it, for example "Chorus... 2, 3, 4". It plays over the last one or two bars before that Section. Before the first Section it plays over added pre-roll bars.
 
-### Import & Analysis
+### Import, Analysis, and Export
 
 **Import**:
-The process of loading a Song into Cued via YouTube URL (experimental, yt-dlp WASM), file upload,
-or starting blank. After audio is loaded: BPM, key, and time signature are auto-detected
-(Essentia.js WASM), metadata is fetched from MusicBrainz/AcousticBrainz, beats are aligned
-to the waveform, and the app enters Cut Mode.
+Loading a Song from an audio file, or starting a blank Song. Import gives a Song draft, which then opens in Cut Mode.
 
 **Tempo Map**:
-For Songs with variable tempo (rubato, live recordings), beat positions are detected individually
-forming a tempo automation rather than a single BPM value. The bar grid bends to match the audio.
+The detected or edited beat positions of a Song. It can describe a constant BPM or a changing tempo.
 
 **Transposition**:
-Real-time pitch shifting of the Audio track lane via Web Audio API. Tempo is preserved.
-Drone auto-follows the transposed key. Transposition is for preview only — exported audio
-uses the original pitch.
+A key change, chosen by the user, that shifts the pitch of the Audio and Drone lanes without changing tempo.
+
+**Export**:
+Turning the expanded Arrangement timing into DAW-ready files: audio rendered from the Track Lanes, a Tempo Map, and Section markers.
 
 ## Relationships
 
-- A **Setlist** contains an ordered list of **Songs** (many-to-many).
-- A **Song** has one or more **Arrangements**.
-- An **Arrangement** contains an ordered list of **Arrangement Items**.
-- Each **Arrangement Item** references one **Section** with a repeat count.
-- A **Section** is bounded by two consecutive **Cut Markers** (1:1 with the region between markers).
-- A **Song** has exactly four **Track Lanes**: Audio, Metronome, Drone, Guide Vocal.
-- The **Arrangement View** and **Timeline View** are two-way synced projections of the same Arrangement.
-- **Arrangement Item** → repeats expand into → consecutive **Section** placements on the timeline.
-- **Transposition** of a Song → auto-switches **Drone** key.
-- **Export** → a **Setlist** becomes a single DAW project (.logicx or .als); each **Song** becomes
-  labeled WAV stems.
+- A **Setlist** holds an ordered list of **Songs**. A Song can belong to many Setlists.
+- A **Song** has one **Arrangement** in the MVP.
+- An **Arrangement** holds an ordered list of **Arrangement Items**. Each one points to one **Section** and has a repeat count.
+- A **Section** sits between two consecutive boundaries (Cut Markers, Song start, or Song end).
+- Repeats in an **Arrangement Item** become back-to-back copies of its Section in the timeline. The timeline is always computed from the Arrangement; it is never stored.
+- The **Arrangement View** and the **Timeline View** both display the same Arrangement.
+- **Transposition** changes the **Drone** key along with the Audio pitch.
 
-## Example dialogue
+## Resolved Ambiguities
 
-> **Worship Leader:** "I imported 'How Great Thou Art' and cut it into Verse, Chorus, Bridge.
-> For this Sunday I want Verse (x1), Chorus (x2), Verse (x1), Bridge (x1), Chorus (x2).
-> Add a blank 8-bar instrumental before the last Chorus."
->
-> **Cued:** Creates the Arrangement. Auto-numbers sections based on original song order.
-> Places the Blank Section. Guide Vocal announces each section name with a count-in.
-> Metronome and Drone run throughout, including the blank section.
->
-> **Worship Leader:** "I want a 2-bar count-in for the first section only, 1-bar for the rest."
->
-> **Cued:** Configures per-section count-in lengths in the Guide Vocal track.
->
-> **Worship Leader:** "Transpose to D. Preview with drone only, mute the audio."
->
-> **Cued:** Real-time transposes the audio. Drone auto-switches to D. Mutes the original audio.
-> User hears drone + guide vocals + metronome against the rearranged section structure.
->
-> **Worship Leader:** "Export as Logic Pro project."
->
-> **Cued:** Generates a .logicx with audio regions placed per the arrangement (repeats expanded),
-> tempo map, section markers, and track names/colors. Muted guide tracks are optionally included.
-
-## Flagged ambiguities
-
-- "Block" was used to mean **Arrangement Item** — resolved: Arrangement Item is the model entity,
-  "block" is a UI term for how it's rendered in Arrangement View.
-- "Track" was ambiguous between **Track Lane** (a visual/playback lane) and "audio track" (a DAW
-  concept) — resolved: Track Lane for the app's lanes, "audio track" only in export context.
-- "Guide" was used loosely for metronome, drone, and guide vocal — resolved: collectively called
-  **Guide Tracks**, individually named as above.
+- "Block" means how an **Arrangement Item** is drawn in the Arrangement View. It is not a model entity.
+- "Track" means a **Track Lane** inside Cued. "Audio track" is used only for exported DAW tracks.
+- "Guide" means a **Guide Track**.
+- "Blank Section" was replaced by **Section Extension**. There is no Section without audio.
+- An **Arrangement Item** points to one specific Section, never to a Section Type. See ADR 0002.

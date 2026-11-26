@@ -1,31 +1,22 @@
-# 0001 — Fully client-side architecture (no server)
+# 0001 - Fully client-side architecture (no server)
 
-Cued runs entirely in the browser as a Progressive Web App. There is no backend server,
-no user accounts, no cloud storage. All audio processing, analysis, DAW project
-generation, and data persistence happen client-side.
+## Decision
+
+Cued runs entirely in the browser as a static web app. There is no backend, no user accounts, and no cloud storage. Audio decoding, analysis, rendering, export, and storage all run on the user's device.
 
 ## Why
 
-- **Simplicity**: No server to deploy, monitor, scale, or pay for. The app is a static site.
-- **Privacy**: Song audio never leaves the user's device. No legal exposure from hosting
-  copyrighted audio or proxying YouTube downloads.
-- **Offline**: Full PWA offline support is natural when everything is local.
-- **Zero ops cost**: Free to host on any static hosting (Vercel, Netlify, GitHub Pages).
+- **Simple**: there is no server to deploy, monitor, scale, or pay for. Any static host can serve it.
+- **Private**: Song audio never leaves the user's device, so Cued never hosts copyrighted audio.
+- **Offline-friendly**: once the app has loaded, everything it needs is local.
 
 ## Trade-offs
 
-- **YouTube import is experimental**: yt-dlp compiled to WASM is slow and may not work in
-  all browsers. File upload is the primary, reliable import path.
-- **DAW export is complex**: Generating .logicx and .als XML bundles in the browser requires
-  reverse-engineered format knowledge. Build complexity is higher than server-side
-  generation with established libraries.
-- **No multi-device sync**: Users must manually transfer projects between devices
-  (future: .cued project file export).
-- **No collaboration**: Single-user by design.
+- **Import is limited to files.** Browser security rules (CORS) stop the app from downloading audio from YouTube or streaming services without a server proxy. Those sources are out of scope.
+- **Export runs in the browser.** Rendering and packaging stems happens on the user's machine, which limits project size and needs careful memory use.
+- **No multi-device sync and no collaboration.** Users move projects between devices with `.cued` project files.
 
 ## Considered alternatives
 
-- **Minimal Node.js server** for YouTube (yt-dlp), BPM detection (librosa), and DAW export.
-  Rejected to avoid hosting costs and legal exposure from downloading YouTube audio.
-- **Electron/Tauri desktop app** for native filesystem and process access. Rejected because
-  web distribution (no install) is a higher priority. Desktop wrapper can come later.
+- **A small Node or Python server** for YouTube downloads, analysis, and DAW export. Rejected because of hosting cost and the legal risk of downloading third-party audio.
+- **An Electron or Tauri desktop app.** Rejected for now because no-install web access matters more. A desktop wrapper can be added later.
