@@ -1,9 +1,11 @@
 /**
  * Insert Audio File: each recording becomes a new Song in the Set. The file is
  * kept in local storage so the Set reopens with it, and decoded once for
- * playback and waveforms.
+ * playback and waveforms. Its tempo, bar 1, meter, and key are detected on the
+ * way in; a recording without a steady beat starts at 120 bpm with bar 1 at 0 s.
  */
-import { decodeAudioFile } from '../audio/context';
+import { analyzeChannels } from '../analysis';
+import { channelsOf, decodeAudioFile } from '../audio/context';
 import { DEMO, renderDemoSong } from '../audio/demoSong';
 import type { HistoryAction } from '../domain/history';
 import { type Action, idFactory, reduce } from '../domain/project';
@@ -26,15 +28,17 @@ export async function insertRecordings(files: readonly File[], setId: string, in
   for (const [i, file] of files.entries()) {
     const buffer = await decodeAudioFile(file);
     const songId = newId();
-    await putAudio(setId, songId, file);
+    const [analysis] = await Promise.all([analyzeChannels(channelsOf(buffer), buffer.sampleRate), putAudio(setId, songId, file)]);
     addAudio(songId, buffer);
     dispatch({
       type: 'song/insert',
       songId,
       title: file.name.replace(/\.[^.]+$/, ''),
       durationSec: buffer.duration,
-      tempo: constantTempo(120),
+      tempo: analysis ? constantTempo(analysis.detected.bpm, analysis.detected.beatsPerBar, analysis.originSec) : constantTempo(120),
       source: { kind: 'file', fileName: file.name },
+      key: analysis?.detected.key ?? null,
+      detected: analysis?.detected,
       trackId,
       index: index + i,
       idSeed: newId(),

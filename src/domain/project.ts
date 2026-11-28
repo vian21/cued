@@ -31,6 +31,7 @@ import type { SectionType } from './sectionTypes';
 import { type Gap, type SetDoc, type SetTempo, type SongDoc, type TrackKind, type TrackPatch, NO_GAP, clampGap, clampSetTempo, newTrack, updateTrack } from './set';
 import {
   type AudioSource,
+  type Detection,
   type SectionId,
   type Song,
   addCut,
@@ -67,6 +68,10 @@ export type SetAction =
       durationSec: number;
       tempo: TempoMap;
       source: AudioSource;
+      /** The recording's key; the Set's key when left out or null. */
+      key?: string | null;
+      /** What analysis found in the recording. */
+      detected?: Detection;
       /** Audio Track for the recording; the first one when left out. */
       trackId?: string;
       /** Position in the Set; the end when left out. */
@@ -203,8 +208,9 @@ function reduceSet(state: SetDoc, action: SetAction): ReduceResult {
           ? { ...createBlankSong({ id: action.songId, title: action.title, bars: action.bars, tempo: action.tempo, firstSectionId }), key: action.key }
           : {
               ...createSong({ id: action.songId, title: action.title, durationSec: action.durationSec, tempo: action.tempo, firstSectionId, source: action.source }),
-              // A recording starts in the Set's key, so a Drone set up before it carries on.
-              key: state.key,
+              // A recording starts in its detected key, else the Set's key, so a Drone set up before it carries on.
+              key: action.key ?? state.key,
+              ...(action.detected ? { detected: action.detected } : {}),
               ...(action.trackId ? { audioTrackId: action.trackId } : {}),
             };
       const arrangement = insertItem(emptyArrangement(), newItem(ids(), firstSectionId));

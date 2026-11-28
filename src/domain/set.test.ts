@@ -194,6 +194,24 @@ describe('Set', () => {
     expect(normalizeSet({ ...h.present, key: undefined } as unknown as SetDoc).key).toBeNull();
   });
 
+  it('starts an analyzed recording in its detected tempo, bar 1, meter, and key', () => {
+    const h = run([{ type: 'set/setKey', key: 'E' }]);
+    const detected = { bpm: 76, tempoConfidence: 0.9, beatsPerBar: 3, meterConfidence: 0.4, key: 'Bb', keyConfidence: 0.8 };
+    const tempo = constantTempo(76, 3, 0.612);
+    const inserted = run([{ type: 'song/insert', songId: 'A', title: 'A', durationSec: 60, tempo, source: { kind: 'demo' }, key: 'Bb', detected, idSeed: 'a' }], h);
+    const song = inserted.present.songs['A']!.song;
+    expect(song).toMatchObject({ key: 'Bb', detected, tempo });
+    // Bar 1 is 0.612 s in, so the audio before it is a pickup bar.
+    expect(song.startBeat).toBe(-1);
+    // Corrections keep what was detected.
+    const edited = run([{ type: 'song/setKey', songId: 'A', key: 'C' }], inserted).present.songs['A']!.song;
+    expect(edited.key).toBe('C');
+    expect(edited.detected).toEqual(detected);
+    // No key found: the Set's key.
+    const unkeyed = run([{ type: 'song/insert', songId: 'B', title: 'B', durationSec: 60, tempo, source: { kind: 'demo' }, key: null, idSeed: 'b' }], h).present;
+    expect(unkeyed.songs['B']!.song.key).toBe('E');
+  });
+
   it('keeps a Set tempo for an empty Set', () => {
     const h = run([{ type: 'set/setTempo', tempo: { bpm: 96, beatsPerBar: 6, beatUnit: 8 } }]);
     expect(projectSet(h.present).tempo.segments[0]).toMatchObject({ bpm: 96, beatsPerBar: 6, beatUnit: 8 });

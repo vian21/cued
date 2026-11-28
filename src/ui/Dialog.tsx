@@ -6,10 +6,13 @@
 import { type ReactNode, createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
+/** Text after a field: fixed (a unit), or worked out from the values as they are typed. */
+type Suffix = string | ((values: Record<string, string>) => string);
+
 export type Field =
   | { key: string; label: string; kind: 'text'; value: string; placeholder?: string }
-  | { key: string; label: string; kind: 'number'; value: number; min?: number; max?: number; step?: number; suffix?: string }
-  | { key: string; label: string; kind: 'select'; value: string; options: Array<{ value: string; label: string }> }
+  | { key: string; label: string; kind: 'number'; value: number; min?: number; max?: number; step?: number; suffix?: Suffix }
+  | { key: string; label: string; kind: 'select'; value: string; options: Array<{ value: string; label: string }>; suffix?: Suffix }
   /** A check box with its own text beside it; its value is "true" or "false". */
   | { key: string; label: string; kind: 'checkbox'; value: boolean; text: string }
   /** Read-only text worked out from the other fields as they are typed, e.g. a duration. Not part of the values. */
@@ -109,18 +112,21 @@ function Sheet({ spec, onClose }: { spec: PromptSpec; onClose: (values: Values |
                   {f.text}
                 </span>
               ) : f.kind === 'select' ? (
-                <select
-                  ref={i === 0 ? (el) => void (first.current = el) : undefined}
-                  className="select"
-                  value={values[f.key]}
-                  onChange={(e) => change(f.key, e.target.value)}
-                >
-                  {f.options.map((o) => (
-                    <option key={o.value} value={o.value}>
-                      {o.label}
-                    </option>
-                  ))}
-                </select>
+                <span className="sheet-input">
+                  <select
+                    ref={i === 0 ? (el) => void (first.current = el) : undefined}
+                    className="select"
+                    value={values[f.key]}
+                    onChange={(e) => change(f.key, e.target.value)}
+                  >
+                    {f.options.map((o) => (
+                      <option key={o.value} value={o.value}>
+                        {o.label}
+                      </option>
+                    ))}
+                  </select>
+                  <SuffixText suffix={f.suffix} values={values} />
+                </span>
               ) : (
                 <span className="sheet-input">
                   <input
@@ -139,7 +145,7 @@ function Sheet({ spec, onClose }: { spec: PromptSpec; onClose: (values: Values |
                     data-form-type="other"
                     onChange={(e) => change(f.key, e.target.value)}
                   />
-                  {f.kind === 'number' && f.suffix && <span className="muted">{f.suffix}</span>}
+                  {f.kind === 'number' && <SuffixText suffix={f.suffix} values={values} />}
                 </span>
               )}
             </label>
@@ -158,4 +164,9 @@ function Sheet({ spec, onClose }: { spec: PromptSpec; onClose: (values: Values |
     </div>,
     document.body,
   );
+}
+
+function SuffixText({ suffix, values }: { suffix: Suffix | undefined; values: Values }) {
+  const text = typeof suffix === 'function' ? suffix(values) : suffix;
+  return text ? <span className="muted sheet-suffix">{text}</span> : null;
 }
