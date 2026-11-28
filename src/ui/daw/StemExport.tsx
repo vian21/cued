@@ -7,6 +7,7 @@ import { useCallback, useRef, useState } from 'react';
 import { audioContext } from '../../audio/context';
 import type { PlaybackPlan } from '../../audio/plan';
 import type { SetDoc } from '../../domain/set';
+import { type ExportProblem, problemLabel } from '../../export/checks';
 import { renderStems } from '../../export/stems';
 import type { BitDepth } from '../../export/wav';
 import type { PromptSpec } from '../Dialog';
@@ -19,7 +20,8 @@ export function useStemExport(params: {
   /** The plan to the end of the Set. */
   plan: PlaybackPlan;
   recordings: ReadonlyMap<string, AudioBuffer>;
-  missing: readonly string[];
+  /** Pre-export checks (export/checks.ts), listed before the export sheet. */
+  problems: readonly ExportProblem[];
   mix: ViewState['mix'];
   prompt: (spec: PromptSpec) => Promise<Record<string, string> | null>;
 }) {
@@ -29,10 +31,10 @@ export function useStemExport(params: {
   latest.current = params;
 
   const exportStems = useCallback(async () => {
-    const { set, plan, recordings, missing, mix, prompt } = latest.current;
+    const { set, plan, recordings, problems, mix, prompt } = latest.current;
     if (set.order.length === 0 || abort.current) return;
-    if (missing.length) {
-      const go = await prompt({ title: 'Missing Recordings', message: missing.join(', '), fields: [], submitLabel: 'Export Anyway' });
+    if (problems.length) {
+      const go = await prompt({ title: 'Warning', list: problems.map(problemLabel), fields: [], submitLabel: 'Export Anyway' });
       if (!go) return;
     }
     const v = await prompt({

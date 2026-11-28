@@ -361,6 +361,9 @@ button.global-label:hover { color: #fff; background: rgb(255 255 255 / 0.05); }
 .sheet h2 { margin: 0; font-size: 14px; font-weight: 600; }
 .sheet p { margin: 0; font-size: 12px; line-height: 1.45; }
 .sheet-fields { display: grid; gap: 8px; }
+.sheet-list { margin: 0; padding: 6px 10px; list-style: none; max-height: 40vh; overflow-y: auto; border-radius: 6px; background: var(--inset); font-size: 12px; line-height: 1.6; color: var(--text); }
+.sheet-list li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sheet-fields:empty { display: none; }
 .sheet-row { display: grid; grid-template-columns: 110px 1fr; align-items: center; gap: 10px; color: var(--muted); }
 .sheet-row > span:first-child { text-align: right; }
 .sheet-input { display: flex; align-items: center; gap: 6px; }

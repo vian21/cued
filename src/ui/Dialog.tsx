@@ -18,6 +18,8 @@ export type Field =
 export interface PromptSpec {
   title: string;
   message?: string;
+  /** Short values shown as a list under the title, e.g. problems before an export. */
+  list?: readonly string[];
   fields: Field[];
   submitLabel?: string;
   /** Returns an error message to show, or null when the values are fine. */
@@ -93,6 +95,13 @@ function Sheet({ spec, onClose }: { spec: PromptSpec; onClose: (values: Values |
       >
         <h2>{spec.title}</h2>
         {spec.message && <p className="muted">{spec.message}</p>}
+        {spec.list && spec.list.length > 0 && (
+          <ul className="sheet-list">
+            {spec.list.map((item, i) => (
+              <li key={i}>{item}</li>
+            ))}
+          </ul>
+        )}
         <div className="sheet-fields">
           {spec.fields.map((f, i) => (
             <label key={f.key} className="sheet-row">
