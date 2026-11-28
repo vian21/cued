@@ -1,14 +1,18 @@
 /**
  * Export All Tracks as Audio Files: the export sheet, a progress panel while
  * the stems render, and the zip download. Stems start at bar 1 and run to the
- * end of the Set; muted Tracks are exported too when they are chosen.
+ * end of the Set; muted Tracks are exported too when they are chosen. The zip
+ * also holds a MIDI file with the Tempo Map and markers, from the same bar 1.
  */
 import { useCallback, useRef, useState } from 'react';
 import { audioContext } from '../../audio/context';
 import type { PlaybackPlan } from '../../audio/plan';
 import type { SetDoc } from '../../domain/set';
+import type { SetProjection } from '../../domain/setProjection';
+import { midiFileName, writeMidi } from '../../export/midi';
 import { renderStems } from '../../export/stems';
 import type { BitDepth } from '../../export/wav';
+import { fileEntry } from '../../export/zip';
 import type { PromptSpec } from '../Dialog';
 import { mixOf, type ViewState } from './view';
 
@@ -16,6 +20,7 @@ const SAMPLE_RATES = [44100, 48000] as const;
 
 export function useStemExport(params: {
   set: SetDoc;
+  projection: SetProjection;
   /** The plan to the end of the Set. */
   plan: PlaybackPlan;
   recordings: ReadonlyMap<string, AudioBuffer>;
@@ -29,7 +34,7 @@ export function useStemExport(params: {
   latest.current = params;
 
   const exportStems = useCallback(async () => {
-    const { set, plan, recordings, missing, mix, prompt } = latest.current;
+    const { set, projection, plan, recordings, missing, mix, prompt } = latest.current;
     if (set.order.length === 0 || abort.current) return;
     if (missing.length) {
       const go = await prompt({ title: 'Missing Recordings', message: missing.join(', '), fields: [], submitLabel: 'Export Anyway' });
@@ -65,6 +70,7 @@ export function useStemExport(params: {
         recordings,
         loadSample: loadSample,
         options: { sampleRate: Number(v['rate']), bitDepth: Number(v['depth']) as BitDepth },
+        extras: [fileEntry(midiFileName(set.title), writeMidi(set, projection))],
         onProgress: setProgress,
         signal: controller.signal,
       });
