@@ -10,6 +10,7 @@ import { COUNT_IN_CHANNEL, type SampleLibrary, buildPlan, countInHits } from '..
 import { setGuideSchedule } from '../../domain/guides';
 import { projectSet, songAt } from '../../domain/setProjection';
 import { beatToSec, secToBeat } from '../../domain/tempo';
+import { exportProblems } from '../../export/checks';
 import { loadView, saveView } from '../../storage/db';
 import { useAudioLibrary } from '../audioLibrary';
 import { useDialog } from '../Dialog';
@@ -98,15 +99,12 @@ export function DawWindow({ onClose }: { onClose: () => void }) {
     [set.id, dispatch, prompt],
   );
 
-  // In a non-empty Set the plan runs to the end of the Set, which is what stems cover.
-  const missing = useMemo(
-    () => set.order.flatMap(({ songId }) => {
-      const song = set.songs[songId]?.song;
-      return song?.audioId && audio.get(song.audioId)?.status !== 'ready' ? [song.title] : [];
-    }),
-    [set, audio],
+  const problems = useMemo(
+    () => exportProblems(set, projection, library, (audioId) => audio.get(audioId)?.status === 'ready'),
+    [set, projection, library, audio],
   );
-  const stems = useStemExport({ set, plan, recordings: buffers, missing, mix: view.mix, prompt });
+  // In a non-empty Set the plan runs to the end of the Set, which is what stems cover.
+  const stems = useStemExport({ set, plan, recordings: buffers, problems, mix: view.mix, prompt });
 
   const playheadBeat = secToBeat(projection.tempo, transport.position);
   const ws: Workspace = {
