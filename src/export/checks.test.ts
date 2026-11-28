@@ -15,7 +15,7 @@ const check = (actions: HistoryAction[], library: GuideSamples | null, ready = (
 const library: GuideSamples = {
   guides: {
     en: { sections: { verse: 'en/verse.wav', chorus: 'en/chorus.wav', 'chorus-2': 'en/chorus-2.wav' } },
-    fr: { sections: { verse: 'fr/verse.wav' } },
+    fr: { label: 'Français', sections: { verse: 'fr/verse.wav' } },
   },
 };
 
@@ -53,7 +53,7 @@ describe('exportProblems', () => {
     const set = setOf(withFrench);
     const fr = set.tracks.filter((t) => t.kind === 'guide')[1]!;
     const final = [...withFrench, { type: 'track/update', trackId: fr.id, patch: { language: 'fr' } } as HistoryAction];
-    expect(check(final, library)).toEqual(['Demo Song · Vamp · No English Sample', 'Demo Song · Vamp · No French Sample']);
+    expect(check(final, library)).toEqual(['Demo Song · Vamp · No English Sample', 'Demo Song · Vamp · No Français Sample']);
   });
 
   it('matches by Section Name, then by type, like the plan', () => {
@@ -61,7 +61,7 @@ describe('exportProblems', () => {
     const french: HistoryAction = { type: 'track/update', trackId: guide.id, patch: { language: 'fr' } };
     const chorus2 = (lang: HistoryAction[]) => [insert('A', 'Song 1'), mark('A', 'chorus'), { type: 'section/rename', songId: 'A', sectionId: 'A.0', name: 'Chorus 2' } as HistoryAction, ...lang];
     expect(check(chorus2([]), library)).toEqual([]);
-    expect(check(chorus2([french]), library)).toEqual(['Song 1 · Chorus 2 · No French Sample']);
+    expect(check(chorus2([french]), library)).toEqual(['Song 1 · Chorus 2 · No Français Sample']);
   });
 
   it('skips Guide Vocal samples until the library is loaded, and Count-Ins that are off', () => {

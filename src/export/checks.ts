@@ -15,12 +15,13 @@ import { getSection, isMarked } from '../domain/song';
 
 /** The part of the sample library the checks read: each language's Section name samples. */
 export interface GuideSamples {
-  guides: Record<string, { sections: Record<string, string> }>;
+  guides: Record<string, { label?: string; sections: Record<string, string> }>;
 }
 
 export type ExportProblem =
   | { kind: 'missingRecording'; songId: string; song: string }
   | { kind: 'noSections'; songId: string; song: string }
+  /** `language` is the language's name as the library labels it ("Français"), as in the Guide Track's menu. */
   | { kind: 'silentCountIn'; songId: string; song: string; sectionId: string; section: string; language: string };
 
 /**
@@ -29,9 +30,9 @@ export type ExportProblem =
  */
 export function exportProblems(set: SetDoc, sp: SetProjection, library: GuideSamples | null, hasRecording: (audioId: string) => boolean): ExportProblem[] {
   // Like the plan, a language missing from the library falls back to English.
-  const languages = [...new Set(set.tracks.flatMap((t) => (t.kind === 'guide' ? [t.language] : [])))].map((language) => ({
-    language,
-    available: new Set(Object.keys((library?.guides[language] ?? library?.guides['en'])?.sections ?? {})),
+  const languages = [...new Set(set.tracks.flatMap((t) => (t.kind === 'guide' ? [t.language] : [])))].map((code) => ({
+    language: library?.guides[code]?.label ?? languageName(code),
+    available: new Set(Object.keys((library?.guides[code] ?? library?.guides['en'])?.sections ?? {})),
   }));
 
   const problems: ExportProblem[] = [];
@@ -70,7 +71,7 @@ export function problemLabel(p: ExportProblem): string {
     case 'noSections':
       return `${p.song} · No Sections`;
     case 'silentCountIn':
-      return `${p.song} · ${p.section} · No ${languageName(p.language)} Sample`;
+      return `${p.song} · ${p.section} · No ${p.language} Sample`;
   }
 }
 
