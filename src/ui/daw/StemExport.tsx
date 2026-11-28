@@ -34,7 +34,7 @@ export function useStemExport(params: {
     const { set, plan, recordings, problems, mix, prompt } = latest.current;
     if (set.order.length === 0 || abort.current) return;
     if (problems.length) {
-      const go = await prompt({ title: 'Export Problems', list: problems.map(problemLabel), fields: [], submitLabel: 'Export Anyway' });
+      const go = await prompt({ title: 'Warning', list: problems.map(problemLabel), fields: [], submitLabel: 'Export Anyway' });
       if (!go) return;
     }
     const v = await prompt({
