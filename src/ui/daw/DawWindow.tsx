@@ -100,8 +100,8 @@ export function DawWindow({ onClose }: { onClose: () => void }) {
   );
 
   const problems = useMemo(
-    () => exportProblems(set, projection, library, (audioId) => audio.get(audioId)?.status === 'ready'),
-    [set, projection, library, audio],
+    () => exportProblems(set, (audioId) => audio.get(audioId)?.status === 'ready'),
+    [set, audio],
   );
   // In a non-empty Set the plan runs to the end of the Set, which is what stems cover.
   const stems = useStemExport({ set, plan, recordings: buffers, problems, mix: view.mix, prompt });
