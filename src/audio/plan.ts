@@ -9,6 +9,7 @@ import type { GuideEvent } from '../domain/guides';
 import type { Pitch } from '../domain/keys';
 import { type SetDoc, type Track, audioTrackOf, clickKitFor } from '../domain/set';
 import { type SetProjection, songAt } from '../domain/setProjection';
+import { accentsOf } from '../domain/meter';
 import { barStartAtOrBefore, beatToSec, secToBeat, segmentAt } from '../domain/tempo';
 
 export interface SampleLibrary {
@@ -148,9 +149,8 @@ export function countInHits(sp: SetProjection, set: SetDoc, library: SampleLibra
   const seg = segmentAt(sp.tempo, barStartAtOrBefore(sp.tempo, beat));
   const beatSec = 60 / seg.bpm;
   const total = bars * seg.beatsPerBar;
-  return Array.from({ length: total }, (_, i) => ({
-    trackId: COUNT_IN_CHANNEL,
-    atSec: -(total - i) * beatSec,
-    url: baseUrl + (i % seg.beatsPerBar === 0 ? kit.accent : kit.beat),
-  }));
+  const accents = accentsOf(seg);
+  return Array.from({ length: total }, (_, i) => ({ i, accent: accents[i % seg.beatsPerBar] ?? 'normal' }))
+    .filter(({ accent }) => accent !== 'off')
+    .map(({ i, accent }) => ({ trackId: COUNT_IN_CHANNEL, atSec: -(total - i) * beatSec, url: baseUrl + (accent === 'strong' ? kit.accent : kit.beat) }));
 }

@@ -8,6 +8,7 @@
  * - Signature: one pill per meter change. Double-click to add; right-click to
  *   edit or remove.
  */
+import { groupingText } from '../../domain/meter';
 import { useRef, useState } from 'react';
 import type { SetProjection } from '../../domain/setProjection';
 import { sourceNear } from '../../domain/setProjection';
@@ -138,7 +139,7 @@ export function GlobalRows() {
   const meters = projection.songs.flatMap((span) => {
     let last = '';
     return span.local.tempo.segments.flatMap((seg) => {
-      const text = meterText(seg);
+      const text = seg.grouping ? `${meterText(seg)} ${groupingText(seg.grouping)}` : meterText(seg);
       const outBeat = span.startBeat + seg.startBeat;
       if (text === last) return [];
       last = text;

@@ -5,6 +5,8 @@
  * downbeat of bar 1. Every segment starts on a bar line, so the bar grid is just
  * `segment.startBeat + k * segment.beatsPerBar`.
  */
+import type { Accent, MeterFields } from './meter';
+
 
 export interface TempoSegment {
   /** Beat where this segment starts. Always a bar line. The first segment starts at 0. */
@@ -14,6 +16,10 @@ export interface TempoSegment {
   beatsPerBar: number;
   /** Note value of one beat: 4 = quarter (default), 8 = eighth, 16 = sixteenth. */
   beatUnit?: number;
+  /** How the bar's beats are grouped, e.g. [2, 2, 3] for 7/8; one group when not set (see meter.ts). */
+  grouping?: readonly number[];
+  /** The click's accent for each beat of the bar; the grouping's default when not set. */
+  accents?: readonly Accent[];
 }
 
 export const BEAT_UNITS = [2, 4, 8, 16] as const;
@@ -151,9 +157,16 @@ export function barBeatAt(map: TempoMap, beat: number): { bar: number; beat: num
  * Adds or replaces a tempo change at a bar line. Beats keep their positions, so
  * later bars stay at the same beat numbers while their seconds shift.
  */
-export function setTempoChange(map: TempoMap, atBeat: number, bpm: number, beatsPerBar: number, beatUnit = 4): TempoMap {
+export function setTempoChange(
+  map: TempoMap,
+  atBeat: number,
+  bpm: number,
+  beatsPerBar: number,
+  beatUnit = 4,
+  meter: Pick<MeterFields, 'grouping' | 'accents'> = {},
+): TempoMap {
   const others = map.segments.filter((s) => s.startBeat !== atBeat);
-  const change: TempoSegment = beatUnit === 4 ? { startBeat: atBeat, bpm, beatsPerBar } : { startBeat: atBeat, bpm, beatsPerBar, beatUnit };
+  const change: TempoSegment = { ...(beatUnit === 4 ? { startBeat: atBeat, bpm, beatsPerBar } : { startBeat: atBeat, bpm, beatsPerBar, beatUnit }), ...meter };
   const segments = [...others, change].sort((a, b) => a.startBeat - b.startBeat);
   return { ...map, segments };
 }

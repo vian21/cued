@@ -13,7 +13,8 @@ import type { CueKind } from './arrangement';
 import type { SetDoc } from './set';
 import type { SetProjection } from './setProjection';
 import { type Song, getSection } from './song';
-import { barLines, segmentAt } from './tempo';
+import { accentsOf } from './meter';
+import { type TempoMap, barLines, barStartAtOrBefore, segmentAt } from './tempo';
 
 export type GuideSample =
   | { kind: 'section'; name: string; type: SectionType }
@@ -33,7 +34,10 @@ export function guideSchedule(song: Song, projection: Projection): GuideEvent[] 
   if (totalBeats <= 0) return events;
 
   const bars = new Set(barLines(tempo, 0, totalBeats));
-  for (let b = 0; b < totalBeats; b++) events.push({ lane: 'metronome', outBeat: b, accent: bars.has(b) });
+  for (let b = 0; b < totalBeats; b++) {
+    const accent = clickAt(tempo, b);
+    if (accent !== null) events.push({ lane: 'metronome', outBeat: b, accent });
+  }
 
   for (const c of projection.countIns) {
     const section = getSection(song, c.sectionId);
@@ -63,6 +67,16 @@ function cueSample(kind: CueKind, key: string): GuideSample {
   return { kind: 'cue', cue: key };
 }
 
+/**
+ * The click on output beat `b`: accented (true), plain (false), or none (null),
+ * from the accents of the meter there (the downbeat alone by default).
+ */
+export function clickAt(tempo: TempoMap, b: number): boolean | null {
+  const seg = segmentAt(tempo, b);
+  const accent = accentsOf(seg)[Math.round(b - barStartAtOrBefore(tempo, b))] ?? 'normal';
+  return accent === 'off' ? null : accent === 'strong';
+}
+
 const startOf = (e: GuideEvent) => (e.lane === 'drone' ? e.startBeat : e.outBeat);
 
 /**
@@ -85,11 +99,11 @@ export function setGuideSchedule(set: SetDoc, sp: SetProjection, endBeat = sp.to
     const gap = set.order.find((e) => e.songId === span.songId)?.gapBefore;
     return gap?.unit === 'sec' && span.startBeat > span.gapStartBeat ? [[span.gapStartBeat, span.startBeat] as const] : [];
   });
-  const bars = new Set(barLines(sp.tempo, 0, endBeat));
   const clicks: GuideEvent[] = [];
   for (let b = 0; b < endBeat; b++) {
     if (pauses.some(([from, to]) => b >= from && b < to)) continue;
-    clicks.push({ lane: 'metronome', outBeat: b, accent: bars.has(b) });
+    const accent = clickAt(sp.tempo, b);
+    if (accent !== null) clicks.push({ lane: 'metronome', outBeat: b, accent });
   }
   // An empty Set drones in the Set's key for as long as it plays.
   const root = sp.songs.length === 0 ? droneRoot(set.key) : null;

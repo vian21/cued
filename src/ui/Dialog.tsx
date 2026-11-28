@@ -5,11 +5,18 @@
  */
 import { type ReactNode, createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { accentsText, nextAccent, parseAccents } from '../domain/meter';
 
 export type Field =
   | { key: string; label: string; kind: 'text'; value: string; placeholder?: string }
   | { key: string; label: string; kind: 'number'; value: number; min?: number; max?: number; step?: number; suffix?: string }
   | { key: string; label: string; kind: 'select'; value: string; options: Array<{ value: string; label: string }> }
+  /**
+   * The beats of a bar as dots, like the Quad Cortex metronome; clicking a dot
+   * cycles plain, accented, silent. The value is accent text (meter.ts), and
+   * `groups` spaces the dots by beat group.
+   */
+  | { key: string; label: string; kind: 'accents'; value: string; groups?: (values: Record<string, string>) => readonly number[] }
   /** A check box with its own text beside it; its value is "true" or "false". */
   | { key: string; label: string; kind: 'checkbox'; value: boolean; text: string }
   /** Read-only text worked out from the other fields as they are typed, e.g. a duration. Not part of the values. */
@@ -108,6 +115,8 @@ function Sheet({ spec, onClose }: { spec: PromptSpec; onClose: (values: Values |
               <span>{f.label}</span>
               {f.kind === 'computed' ? (
                 <output className="sheet-computed">{f.compute(values)}</output>
+              ) : f.kind === 'accents' ? (
+                <AccentDots value={values[f.key] ?? ''} groups={f.groups?.(values)} onChange={(v) => change(f.key, v)} />
               ) : f.kind === 'checkbox' ? (
                 <span className="sheet-check">
                   <input
@@ -166,5 +175,27 @@ function Sheet({ spec, onClose }: { spec: PromptSpec; onClose: (values: Values |
       </form>
     </div>,
     document.body,
+  );
+}
+
+/** One dot per beat: large and lit when accented, small when plain, hollow when silent. */
+function AccentDots({ value, groups, onChange }: { value: string; groups?: readonly number[]; onChange: (value: string) => void }) {
+  const accents = parseAccents(value);
+  // A gap before the first beat of each group after the first.
+  const groupStarts = new Set<number>();
+  (groups ?? []).reduce((at, n) => (groupStarts.add(at), at + n), 0);
+  return (
+    <span className="accent-dots" role="group" aria-label="Accents">
+      {accents.map((a, i) => (
+        <button
+          key={i}
+          type="button"
+          className={`accent-dot ${a}${i > 0 && groupStarts.has(i) ? ' group-start' : ''}`}
+          aria-label={`Beat ${i + 1}: ${a === 'strong' ? 'Accent' : a === 'off' ? 'Off' : 'Normal'}`}
+          title={`Beat ${i + 1}`}
+          onClick={() => onChange(accentsText(accents.map((x, j) => (j === i ? nextAccent(x) : x))))}
+        />
+      ))}
+    </span>
   );
 }

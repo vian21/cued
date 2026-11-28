@@ -11,7 +11,8 @@
  */
 import { type Arrangement, type CountInBars, type CueKind, type ItemId, cueKind, effectiveCountIn } from './arrangement';
 import { type SectionId, type Song, getSection, sectionRange } from './song';
-import { type TempoMap, type TempoSegment, barLines, beatUnitOf, segmentAt } from './tempo';
+import { type Accent, accentsOf } from './meter';
+import { type TempoMap, type TempoSegment, barLines, barStartAtOrBefore, beatUnitOf, segmentAt } from './tempo';
 
 export type PlacementKind = 'pre-roll' | 'audio' | 'extension';
 
@@ -58,9 +59,20 @@ interface OutBar {
   nominal: number;
   bpm: number;
   unit: number;
+  /** Set only when the source meter has its own grouping or accents, so plain meters project as before. */
+  grouping?: readonly number[];
+  accents?: readonly Accent[];
 }
 
-const outBar = (seg: TempoSegment, length = seg.beatsPerBar): OutBar => ({ length, nominal: seg.beatsPerBar, bpm: seg.bpm, unit: beatUnitOf(seg) });
+/** An output bar playing `length` beats of a source bar from beat `from` of it. */
+function outBar(seg: TempoSegment, length = seg.beatsPerBar, from = 0): OutBar {
+  const bar: OutBar = { length, nominal: seg.beatsPerBar, bpm: seg.bpm, unit: beatUnitOf(seg) };
+  if (!seg.grouping && !seg.accents) return bar;
+  const whole = from === 0 && length === seg.beatsPerBar;
+  return { ...bar, ...(whole && seg.grouping ? { grouping: seg.grouping } : {}), accents: accentsOf(seg).slice(from, from + length) };
+}
+
+const sameList = <T>(a: readonly T[] | undefined, b: readonly T[] | undefined) => JSON.stringify(a) === JSON.stringify(b);
 
 export function projectArrangement(song: Song, arrangement: Arrangement): Projection {
   const placements: Placement[] = [];
@@ -178,7 +190,7 @@ function sourceBars(tempo: TempoMap, start: number, end: number): OutBar[] {
   for (let i = 0; i < cuts.length - 1; i++) {
     const a = cuts[i]!;
     const seg = segmentAt(tempo, a);
-    bars.push(outBar(seg, cuts[i + 1]! - a));
+    bars.push(outBar(seg, cuts[i + 1]! - a, a - barStartAtOrBefore(tempo, a)));
   }
   return bars;
 }
@@ -187,8 +199,16 @@ function joinShortBars(bars: OutBar[]): OutBar[] {
   const out: OutBar[] = [];
   for (const bar of bars) {
     const prev = out[out.length - 1];
-    if (prev && prev.length < prev.nominal && bar.length < bar.nominal && prev.bpm === bar.bpm && prev.unit === bar.unit && prev.length + bar.length === prev.nominal) {
-      out[out.length - 1] = { ...prev, length: prev.nominal };
+    if (
+      prev &&
+      prev.length < prev.nominal &&
+      bar.length < bar.nominal &&
+      prev.bpm === bar.bpm &&
+      prev.unit === bar.unit &&
+      prev.length + bar.length === prev.nominal &&
+      !!prev.accents === !!bar.accents
+    ) {
+      out[out.length - 1] = { ...prev, length: prev.nominal, ...(prev.accents && bar.accents ? { accents: [...prev.accents, ...bar.accents] } : {}) };
       continue;
     }
     out.push(bar);
@@ -201,8 +221,19 @@ function buildTempo(bars: OutBar[], fallback: TempoMap): TempoMap {
   let beat = 0;
   for (const bar of bars) {
     const prev = segments[segments.length - 1];
-    if (!prev || prev.bpm !== bar.bpm || prev.beatsPerBar !== bar.length || beatUnitOf(prev) !== bar.unit) {
-      segments.push(bar.unit === 4 ? { startBeat: beat, bpm: bar.bpm, beatsPerBar: bar.length } : { startBeat: beat, bpm: bar.bpm, beatsPerBar: bar.length, beatUnit: bar.unit });
+    if (
+      !prev ||
+      prev.bpm !== bar.bpm ||
+      prev.beatsPerBar !== bar.length ||
+      beatUnitOf(prev) !== bar.unit ||
+      !sameList(prev.grouping, bar.grouping) ||
+      !sameList(prev.accents, bar.accents)
+    ) {
+      segments.push({
+        ...(bar.unit === 4 ? { startBeat: beat, bpm: bar.bpm, beatsPerBar: bar.length } : { startBeat: beat, bpm: bar.bpm, beatsPerBar: bar.length, beatUnit: bar.unit }),
+        ...(bar.grouping ? { grouping: bar.grouping } : {}),
+        ...(bar.accents ? { accents: bar.accents } : {}),
+      });
     }
     beat += bar.length;
   }

@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { emptyArrangement, insertItem, newItem, updateItem } from './arrangement';
-import { type GuideEvent, guideSchedule } from './guides';
+import { type GuideEvent, guideSchedule, setGuideSchedule } from './guides';
 import { droneRoot } from './keys';
 import { projectArrangement } from './projection';
-import { renameSection } from './song';
+import { parseAccents } from './meter';
+import { idFactory } from './project';
+import { createSet } from './set';
+import { projectSet } from './setProjection';
+import { addCut, createSong, renameSection, setSectionType } from './song';
 import { songWithSections } from './testing';
 
 const base = songWithSections([['verse', 2], ['chorus', 2]]);
@@ -45,5 +49,29 @@ describe('guide schedule', () => {
 
   it('reads key names in sharps, flats, and minor', () => {
     expect([droneRoot('G'), droneRoot('Db'), droneRoot('F#m'), droneRoot('H'), droneRoot(null)]).toEqual(['G', 'C#', 'F#', null, null]);
+  });
+});
+
+describe('meter accents', () => {
+  const clicks = (events: GuideEvent[], to = 8) => events.flatMap((e) => (e.lane === 'metronome' && e.outBeat < to ? [[e.outBeat, e.accent ? 'x' : '.']] : []));
+
+  it('clicks an empty Set in 7/8 as 2+2+3', () => {
+    const set = { ...createSet('s', 'Set', idFactory('t')), tempo: { bpm: 120, beatsPerBar: 7, beatUnit: 8, grouping: [2, 2, 3] } };
+    const sp = projectSet(set);
+    expect(sp.tempo.segments[0]).toMatchObject({ beatsPerBar: 7, grouping: [2, 2, 3] });
+    expect(clicks(setGuideSchedule(set, sp, 14), 7).map(([, a]) => a).join('')).toBe('x.x.x..');
+  });
+
+  it('carries custom accents through the projection, pickups included, and silences off beats', () => {
+    const accents = parseAccents('x.-.');
+    const tempo = { originSec: 0, segments: [{ startBeat: 0, bpm: 120, beatsPerBar: 4, accents }] };
+    // A Verse that starts on beat 3 of bar 2 (a two-beat pickup into bar 3).
+    let s = createSong({ id: 'song', title: 'Pickup', durationSec: 8, tempo, firstSectionId: 's0' });
+    s = addCut(s, 6, 's1')!.song;
+    s = setSectionType(s, 's1', 'verse');
+    const p = projectArrangement(s, insertItem(emptyArrangement(), newItem('i0', 's1')));
+    // The pre-roll's half bar and the pickup join back into one bar with the source accents.
+    expect(p.tempo.segments).toEqual([{ startBeat: 0, bpm: 120, beatsPerBar: 4, accents }]);
+    expect(clicks(guideSchedule(s, p))).toEqual([[0, 'x'], [1, '.'], [3, '.'], [4, 'x'], [5, '.'], [7, '.']]);
   });
 });

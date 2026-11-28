@@ -150,6 +150,7 @@ Each iteration ends with a prototype the client can try and give feedback on.
    - Follow-up (2026-11-27): every clip is selectable with the white frame (Count-In clips, Click and Drone regions, placed samples); Delete on a Count-In clip turns that Count-In off, Click and Drone regions cannot be deleted; clicking a Track header or lane selects the Track (lit header and lane); the Click lane menu shows one Click Sound entry, for the Song under the pointer or else the Track.
    - Follow-up (2026-11-27): tap tempo (TAP button, ⇧T) sets the tempo at the playhead from the third tap; a run of taps is one undo step (#1).
    - Follow-up (2026-11-27): an audio region drags up or down onto another Audio Track, on its own; Move Song to Track still moves the whole Song (#3).
+   - Follow-up (2026-11-27): meters carry a Grouping (metr shorthand, e.g. 2+2+3) and per-beat Accents (accented, plain, off), edited in the Time Signature sheet with beat dots; the Click, Count-in, and stems follow them (#4).
    - Follow-up (2026-11-27): the Set has its own key (like its tempo): an empty Set drones in it over its 32 empty bars, and new Songs (created or imported) start in it.
 4. **Analysis + tempo**: detect BPM, key, and meter, show confidence, correct manually, and add tempo changes.
 5. **Export**: WAV stems, `.als`, MIDI, zip, and the pre-export checks. Check the result in Ableton and Logic.

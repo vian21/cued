@@ -79,6 +79,12 @@ A named lane of the Set for display, playback, and export (one stem each). Each 
 - **Drone**: a pad in each Song's key (or the transposed key). An empty Set drones in the Set's own key over its empty bars; every new Song starts in the Set's key, so the Drone carries on over it.
 - **Guide Vocal**: recorded spoken cues in its own language (English or French). They announce Section Names, Count-Ins, and Dynamic Cues. The sample is chosen by exact Section Name first ("Chorus 2"), then by Section Type ("Chorus"). If neither exists, the cue is silent. There is no text-to-speech.
 
+**Grouping**:
+How the beats of a bar are grouped, written in the metr shorthand: `2+2+3` for 7/8, `3*2+2` for 3+3+2, `[3+2]*2`. Part of the meter (the time signature) at a tempo change. Without one, a bar is one group.
+
+**Accent**:
+How the Click plays a beat of the bar: accented (the downbeat sound), plain, or off. By default the first beat of each group is accented. Set per meter by clicking the beat dots in the Time Signature sheet.
+
 **Guide Track**:
 Any Track except Audio: Click, Drone, or Guide Vocal.
 _Avoid_: Guide.
