@@ -106,7 +106,7 @@ export function DawWindow({ onClose }: { onClose: () => void }) {
     }),
     [set, audio],
   );
-  const stems = useStemExport({ set, plan, recordings: buffers, missing, mix: view.mix, prompt });
+  const stems = useStemExport({ set, projection, plan, recordings: buffers, missing, mix: view.mix, prompt });
 
   const playheadBeat = secToBeat(projection.tempo, transport.position);
   const ws: Workspace = {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { stemFileName } from './stems';
+import { renderStems, stemFileName } from './stems';
 import { encodePcm, wavHeader } from './wav';
-import { buildZip, crc32 } from './zip';
+import { buildZip, crc32, fileEntry } from './zip';
 
 describe('wav', () => {
   it('writes a PCM header for the frames that follow', () => {
@@ -35,5 +35,19 @@ describe('zip', () => {
 
   it('names stems by Track order', () => {
     expect(stemFileName(1, 'Guide: EN/FR')).toBe('02 Guide- EN-FR.wav');
+  });
+
+  it('zips extra files after the stems', async () => {
+    const mid = new TextEncoder().encode('MThd');
+    const zip = await renderStems({
+      plan: { slices: [], hits: [], drones: [], durationSec: 0 },
+      tracks: [],
+      recordings: new Map(),
+      loadSample: async () => null,
+      options: { sampleRate: 44100, bitDepth: 16 },
+      extras: [fileEntry('Sunday.mid', mid)],
+    });
+    const bytes = new Uint8Array(await zip.arrayBuffer());
+    expect(new TextDecoder().decode(bytes.slice(30, 30 + 10 + 4))).toBe('Sunday.midMThd');
   });
 });

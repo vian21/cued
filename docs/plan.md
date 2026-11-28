@@ -90,6 +90,7 @@ Cued applies these rules automatically. Each edit can be undone, and a toast say
 - **Track choice:** a checkbox for each Track, all ticked by default. It is separate from preview mute/solo.
 - **Before export, Cued checks for:** Songs with no Sections, Guide Vocal samples that are missing, and an estimated export size that is too large.
 - **Stems (built 2026-11-27):** File ▸ Export All Tracks as Audio Files… (⇧⌘E). One stereo WAV per chosen Track, 44.1 or 48 kHz, 16 or 24-bit, all from bar 1 to the end of the Set plus 2 s, with the Track's volume and pan unless turned off. Rendered in 30 s windows on an OfflineAudioContext from the same voices as preview (`src/audio/voices.ts`), streamed into a stored zip of Blob parts (no ZIP64, so under 4 GB). Checks so far: missing recordings and the 4 GB limit.
+- **MIDI (built 2026-11-27):** the stem zip also holds `<Set title>.mid` (`src/export/midi.ts`): a format 1 Standard MIDI File, 480 PPQ, from the Set projection's output Tempo Map, with tick 0 at bar 1 like the stems. Tempo is written per quarter note (a beat of unit u is 4/u quarters) at each tempo change, a time signature at each meter change, and a marker at each Song (its title) and each marked Section item (its Section Name); a Song that starts on its first Section gets one marker, "Song - Section". MIDI cannot store a tempo slower than about 3.6 quarter-note bpm, so a Gap in seconds longer than about a minute is clamped.
 
 ### Persistence and privacy
 - IndexedDB autosaves each Set about half a second after every change (the control bar shows Saved / Saving… / Not saved). The original audio files are stored as Blobs and decoded when the Set opens; window state (zoom, panels, mix) is saved per Set.
@@ -149,7 +150,7 @@ Each iteration ends with a prototype the client can try and give feedback on.
    - Follow-up (2026-11-27): the Set has its own key (like its tempo): an empty Set drones in it over its 32 empty bars, and new Songs (created or imported) start in it.
 4. **Analysis + tempo**: detect BPM, key, and meter, show confidence, correct manually, and add tempo changes.
 5. **Export**: WAV stems, `.als`, MIDI, zip, and the pre-export checks. Check the result in Ableton and Logic.
-   - Stems and zip done (2026-11-27); `.als`, MIDI (tempo + markers), and the remaining checks to come.
+   - Stems, zip, and MIDI (tempo + markers) done (2026-11-27); `.als` and the remaining checks to come.
 6. **Portability**: `.cued` files to move Sets between computers.
 7. **Transposition**: pick and test a pitch-shift library, then wire it into preview and export.
 

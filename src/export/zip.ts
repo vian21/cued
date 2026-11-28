@@ -31,6 +31,16 @@ export interface ZipEntry {
   crc: number;
 }
 
+/** An entry for a small file already in memory. */
+export function fileEntry(name: string, bytes: Uint8Array<ArrayBuffer>): ZipEntry {
+  return { name, parts: [bytes], size: bytes.length, crc: crc32(bytes) };
+}
+
+/** A name safe to use as a file name on any system; `fallback` when nothing is left. */
+export function safeFileName(name: string, fallback: string): string {
+  return name.replace(/[\\/:*?"<>|]+/g, '-').trim() || fallback;
+}
+
 export function buildZip(entries: readonly ZipEntry[], date = new Date()): Blob {
   const time = (date.getHours() << 11) | (date.getMinutes() << 5) | (date.getSeconds() >> 1);
   const day = ((date.getFullYear() - 1980) << 9) | ((date.getMonth() + 1) << 5) | date.getDate();

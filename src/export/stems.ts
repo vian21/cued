@@ -7,7 +7,7 @@
 import type { PlaybackPlan } from '../audio/plan';
 import { type VoiceSource, planVoices, scheduleVoice } from '../audio/voices';
 import { type BitDepth, encodePcm, wavHeader } from './wav';
-import { MAX_ZIP_BYTES, type ZipEntry, buildZip, crc32 } from './zip';
+import { MAX_ZIP_BYTES, type ZipEntry, buildZip, crc32, safeFileName } from './zip';
 
 export interface StemTrack {
   id: string;
@@ -29,8 +29,7 @@ const CHANNELS = 2;
 
 /** File name inside the zip: Track order, then name, e.g. "02 Click.wav". */
 export function stemFileName(index: number, name: string): string {
-  const safe = name.replace(/[\\/:*?"<>|]+/g, '-').trim() || 'Track';
-  return `${String(index + 1).padStart(2, '0')} ${safe}.wav`;
+  return `${String(index + 1).padStart(2, '0')} ${safeFileName(name, 'Track')}.wav`;
 }
 
 /** Bytes the zip will take, to refuse an export that is too large before rendering. */
@@ -45,6 +44,8 @@ export async function renderStems(params: {
   recordings: ReadonlyMap<string, AudioBuffer>;
   loadSample: (url: string) => Promise<AudioBuffer | null>;
   options: StemOptions;
+  /** Small files zipped after the stems, such as the MIDI file. */
+  extras?: readonly ZipEntry[];
   /** Called with the share done, 0 to 1. */
   onProgress?: (done: number) => void;
   signal?: AbortSignal;
@@ -95,5 +96,5 @@ export async function renderStems(params: {
     }
     entries.push({ name: stemFileName(index, track.name), parts, size: header.length + frames * CHANNELS * (options.bitDepth / 8), crc });
   }
-  return buildZip(entries);
+  return buildZip([...entries, ...(params.extras ?? [])]);
 }
