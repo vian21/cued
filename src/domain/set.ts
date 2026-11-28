@@ -7,7 +7,7 @@
  * Arrangement. Tracks belong to the Set: a Click Track has a click kit, a Guide
  * Track a language, and every Track has its own name.
  */
-import type { Arrangement } from './arrangement';
+import type { Arrangement, ArrangementItem } from './arrangement';
 import type { Song } from './song';
 import { MAX_BPM, MIN_BPM, type TempoMap, constantTempo } from './tempo';
 
@@ -163,10 +163,13 @@ export function setTempoMap(tempo: SetTempo): TempoMap {
   return tempo.beatUnit === 4 ? map : { ...map, segments: [{ ...map.segments[0]!, beatUnit: tempo.beatUnit }] };
 }
 
-/** The Audio Track a Song's recording plays on: its own, or the first Audio Track when that one is gone. */
-export function audioTrackOf(set: SetDoc, song: Song): string | null {
+/**
+ * The Audio Track a Song's recording plays on: the item's own when given and
+ * set, else the Song's, else the first Audio Track when those are gone.
+ */
+export function audioTrackOf(set: SetDoc, song: Song, item?: ArrangementItem): string | null {
   const audio = set.tracks.filter((t) => t.kind === 'audio');
-  return (audio.find((t) => t.id === song.audioTrackId) ?? audio[0])?.id ?? null;
+  return (audio.find((t) => t.id === item?.audioTrackId) ?? audio.find((t) => t.id === song.audioTrackId) ?? audio[0])?.id ?? null;
 }
 
 /** Fills in fields added since a Set was saved, so older Sets open. */

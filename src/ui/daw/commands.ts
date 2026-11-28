@@ -283,6 +283,7 @@ export function commands(ws: Workspace) {
       dispatch({ type: 'song/edit', songId, title: f.title, key: f.key, opening: f.opening, bars: hasAudio(s) ? undefined : f.bars, idSeed: newId() });
     },
     moveRecordingToTrack: (songId: string, trackId: string) => dispatch({ type: 'song/setAudioTrack', songId, trackId }),
+    moveItemToTrack: (songId: string, itemId: string, trackId: string) => dispatch({ type: 'item/setAudioTrack', songId, itemId, trackId }),
     setKey: (songId: string, key: string | null) => dispatch({ type: 'song/setKey', songId, key }),
     /** The Set's own key: the Drone of an empty Set and the key new Songs start in. */
     setSetKey: (key: string | null) => dispatch({ type: 'set/setKey', key }),

@@ -92,7 +92,8 @@ function AudioLane({ track }: { track: Extract<Track, { kind: 'audio' }> }) {
         if (p.kind === 'pre-roll' || !p.sectionId) return null;
         const doc = set.songs[p.songId];
         const section = doc && getSection(doc.song, p.sectionId);
-        if (!doc?.song.audioId || !section || audioTrackOf(set, doc.song) !== track.id) return null;
+        const item = doc?.arrangement.items.find((i) => i.id === p.itemId);
+        if (!doc?.song.audioId || !section || audioTrackOf(set, doc.song, item) !== track.id) return null;
         const left = geo.x(p.outStartBeat);
         const width = geo.x(p.lengthBeats);
         const selected = view.selection?.kind === 'item' && view.selection.id === p.itemId;
@@ -126,6 +127,7 @@ function AudioLane({ track }: { track: Extract<Track, { kind: 'audio' }> }) {
                 return;
               }
               select();
+              if (p.itemId) dragToAudioTrack(e, track.id, (trackId) => cmd.moveItemToTrack(p.songId, p.itemId!, trackId));
             }}
             onContextMenu={onContextMenu}
           >
@@ -147,6 +149,57 @@ function AudioLane({ track }: { track: Extract<Track, { kind: 'audio' }> }) {
       {menu.element}
     </div>
   );
+}
+
+/**
+ * Dragging an audio region up or down onto another Audio Track moves that
+ * region (its Arrangement item) there, as in Logic. The region follows the
+ * pointer and snaps onto the Audio Track lane under it, which lights up;
+ * dropped anywhere else, it goes back.
+ */
+function dragToAudioTrack(e: React.PointerEvent<HTMLElement>, fromTrackId: string, onDrop: (trackId: string) => void) {
+  const region = e.currentTarget;
+  const startY = e.clientY;
+  let moving = false;
+  let target: HTMLElement | null = null;
+  const laneAt = (x: number, y: number) =>
+    document
+      .elementsFromPoint(x, y)
+      .map((el) => el.closest<HTMLElement>('.lane.audio[data-track-id]'))
+      .find((lane) => lane && lane.dataset['trackId'] !== fromTrackId) ?? null;
+  const setTarget = (lane: HTMLElement | null) => {
+    if (lane === target) return;
+    target?.classList.remove('drop-target');
+    target = lane;
+    target?.classList.add('drop-target');
+  };
+  // Inline styles, not a class: React owns the region's className and may re-render it mid-drag.
+  const lift = (dy: number | null) => {
+    region.style.transform = dy === null ? '' : `translateY(${dy}px)`;
+    region.style.zIndex = dy === null ? '' : '10';
+    region.style.boxShadow = dy === null ? '' : '0 6px 16px rgb(0 0 0 / 0.5)';
+    region.style.pointerEvents = dy === null ? '' : 'none';
+  };
+  const move = (ev: PointerEvent) => {
+    if (!moving && Math.abs(ev.clientY - startY) < 6) return;
+    moving = true;
+    document.body.classList.add('is-moving-region');
+    const lane = laneAt(ev.clientX, ev.clientY);
+    setTarget(lane);
+    const home = region.parentElement!.getBoundingClientRect();
+    lift(lane ? lane.getBoundingClientRect().top - home.top : ev.clientY - startY);
+  };
+  const up = () => {
+    window.removeEventListener('pointermove', move);
+    window.removeEventListener('pointerup', up);
+    document.body.classList.remove('is-moving-region');
+    lift(null);
+    const trackId = target?.dataset['trackId'];
+    setTarget(null);
+    if (moving && trackId) onDrop(trackId);
+  };
+  window.addEventListener('pointermove', move);
+  window.addEventListener('pointerup', up);
 }
 
 function RegionWave({ songId, sourceStartBeat, lengthBeats, width }: { songId: string; sourceStartBeat: number; lengthBeats: number; width: number }) {
