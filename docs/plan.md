@@ -95,6 +95,7 @@ Cued applies these rules automatically. Each edit can be undone, and a toast say
 - IndexedDB autosaves each Set about half a second after every change (the control bar shows Saved / Saving… / Not saved). The original audio files are stored as Blobs and decoded when the Set opens; window state (zoom, panels, mix) is saved per Set.
 - `.cued` files (a zip of the Set JSON plus audio) carry Sets between devices.
 - Audio never leaves the device.
+- Offline: after one visit the app opens and plays with no network. A service worker (production builds only) precaches the app shell, caches the whole sample pack in the background (about 56 MB, so keys, click sounds, and cues can change at a venue), and picks up a new deploy on the next load; a new sample pack re-downloads only the files that changed.
 
 ## Architecture
 
@@ -115,6 +116,7 @@ src/
   analysis/    BPM/key/meter detection adapter (permissive licenses only, ADR 0004)
   export/      stems (WAV), Ableton .als writer, MIDI writer, zip packaging
   storage/     IndexedDB autosave (sets, audio, views); .cued files later
+  offline/     service worker (app shell + sample cache), built by scripts/serviceWorkerPlugin.ts
   ui/          React components; holds only view state and calls domain actions
 ```
 
