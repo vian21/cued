@@ -5,6 +5,8 @@
  */
 import type { CountInBars } from '../../domain/arrangement';
 import { SONG_KEYS } from '../../domain/keys';
+import type { Action } from '../../domain/project';
+import { addTap, tapBpm } from '../../domain/tapTempo';
 import { type Gap, type Track, type TrackKind, MAX_GAP_BARS, MAX_GAP_SEC, TRACK_LABELS, clickKitFor, gapText, setTempoMap } from '../../domain/set';
 
 type ClickTrack = Extract<Track, { kind: 'metronome' }>;
@@ -33,6 +35,10 @@ import { AUDIO_ACCEPT, isAudioFile } from '../importAudio';
 import { newId } from '../store';
 import { type Selection, clampZoom, mixOf } from './view';
 import type { Workspace } from './workspace';
+
+/** The current tap tempo run (session state, shared by every trigger). */
+let taps: number[] = [];
+let tapRun = '';
 
 const NOTE_VALUES: Record<number, string> = { 2: 'Half note', 4: 'Quarter note', 8: 'Eighth note', 16: 'Sixteenth note' };
 
@@ -102,6 +108,19 @@ function songFields(v: Record<string, string>) {
 export function commands(ws: Workspace) {
   const { set, projection: sp, view, setView, dispatch, transport, prompt } = ws;
   const sel = view.selection;
+
+  /** The action that sets the tempo heard at `outBeat`: the Song's tempo segment there, or the Set tempo in an empty Set. */
+  const tempoActionAt = (outBeat: number, bpm: number): Action | null => {
+    const value = Math.min(MAX_BPM, Math.max(MIN_BPM, Math.round(bpm * 100) / 100));
+    if (set.order.length === 0) return value === set.tempo.bpm ? null : { type: 'set/setTempo', tempo: { ...set.tempo, bpm: value } };
+    const at = sourceNear(sp, outBeat);
+    const doc = at && song(at.songId);
+    if (!at || !doc) return null;
+    const seg = segmentAt(doc.song.tempo, at.sourceBeat);
+    if (seg.bpm === value) return null;
+    const segments = doc.song.tempo.segments.map((x) => (x === seg ? { ...x, bpm: value } : x));
+    return { type: 'song/setTempo', songId: at.songId, tempo: { ...doc.song.tempo, segments } };
+  };
   const seekBeat = (beat: number) => transport.seek(beatToSec(sp.tempo, Math.max(0, Math.min(beat, sp.totalBeats))));
   const song = (songId: string) => set.songs[songId];
   const displayBar = (beat: number) => barBeatAt(sp.tempo, beat).bar;
@@ -378,15 +397,17 @@ export function commands(ws: Workspace) {
     },
     /** Sets the tempo heard at `outBeat`: that tempo segment of the Song there, or the Set tempo in an empty Set. */
     setTempoAt: (outBeat: number, bpm: number) => {
-      const value = Math.min(MAX_BPM, Math.max(MIN_BPM, Math.round(bpm * 100) / 100));
-      if (set.order.length === 0) return dispatch({ type: 'set/setTempo', tempo: { ...set.tempo, bpm: value } });
-      const at = sourceNear(sp, outBeat);
-      const doc = at && song(at.songId);
-      if (!at || !doc) return;
-      const seg = segmentAt(doc.song.tempo, at.sourceBeat);
-      if (seg.bpm === value) return;
-      const segments = doc.song.tempo.segments.map((x) => (x === seg ? { ...x, bpm: value } : x));
-      dispatch({ type: 'song/setTempo', songId: at.songId, tempo: { ...doc.song.tempo, segments } });
+      const action = tempoActionAt(outBeat, bpm);
+      if (action) dispatch(action);
+    },
+    /** Tap tempo (⇧T): from the third tap, sets the tempo at the playhead; a run of taps is one undo step. */
+    tapTempo: () => {
+      const now = performance.now();
+      taps = addTap(taps, now);
+      if (taps.length === 1) tapRun = newId();
+      const bpm = tapBpm(taps);
+      const action = bpm === null ? null : tempoActionAt(ws.playheadBeat, bpm);
+      if (action) dispatch({ type: 'history/coalesce', key: `tap:${tapRun}`, action });
     },
     /** Nearest output bar line to `outBeat`, mapped to the Song's own bar line. */
     sourceBarNear: (outBeat: number) => {

@@ -468,3 +468,7 @@ body.is-col-resizing, body.is-col-resizing * { cursor: col-resize !important; }
 .track-header.selected { background: #5d6878; box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12); }
 .track-header.selected .name strong { color: #fff; }
 .lane.track-selected { background-color: rgb(255 255 255 / 0.045); }
+
+/* Tap tempo: reacts on press, like a hardware tap switch. */
+.btn.tap { font-size: 10.5px; font-weight: 700; letter-spacing: 0.5px; min-width: 38px; }
+.btn.tap:active { background: var(--blue); color: #fff; }

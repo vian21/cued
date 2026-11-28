@@ -183,6 +183,7 @@ export function DawWindow({ onClose }: { onClose: () => void }) {
       if (key === 'k') return cmd.toggleClick();
       if (key === 'g') return w.setView({ type: 'toggle', key: 'showGlobalTracks' });
       if (key === 'b' || key === 'y') return w.setView({ type: 'toggle', key: 'showPanel' });
+      if (key === 't' && e.shiftKey) return cmd.tapTempo();
       if (key === 't') return w.setView({ type: 'set', patch: { tool: w.view.tool === 'pointer' ? 'scissors' : 'pointer' } });
       if (key === 'z') return cmd.zoomToFit(document.querySelector('.content')?.clientWidth ?? 1000);
       if (e.key === ',') return cmd.jumpBar(-1);
