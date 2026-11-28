@@ -98,6 +98,10 @@ export function ControlBar({ onClose }: { onClose: () => void }) {
           </button>
         </div>
 
+        <button className="btn tap" title="Tap Tempo (⇧T)" onPointerDown={(e) => e.button === 0 && cmd.tapTempo()}>
+          TAP
+        </button>
+
         <div className="split" ref={countInRef} onContextMenu={(e) => (e.preventDefault(), openPopover('count-in'))}>
           <button className={`btn${view.countIn ? ' on blue' : ''}`} title="Count-in (⇧K)" onClick={() => setView({ type: 'toggle', key: 'countIn' })} style={{ fontSize: 10.5, fontWeight: 700, letterSpacing: 0.5 }}>
             1234

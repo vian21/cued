@@ -62,4 +62,15 @@ describe('project reducer + history', () => {
     const h = run(setup);
     expect(run([{ type: 'cut/add', songId: 'song', beat: 32, idSeed: 'z' }], h)).toBe(h);
   });
+
+  it('makes coalesced actions with the same key one undo step', () => {
+    const tempo = (bpm: number) => ({ type: 'history/coalesce' as const, key: 'tap', action: { type: 'set/setTempo' as const, tempo: { bpm, beatsPerBar: 4, beatUnit: 4 } } });
+    const start = initialHistory(createSet('s', 'Set', idFactory('t')));
+    const tapped = [tempo(100), tempo(110), tempo(118)].reduce(historyReducer, start);
+    expect(tapped.present.tempo.bpm).toBe(118);
+    expect(tapped.past).toHaveLength(1);
+    expect(historyReducer(tapped, { type: 'history/undo' }).present).toBe(start.present);
+    // A new key, or any other action in between, starts a new step.
+    expect([tempo(90)].reduce(historyReducer, historyReducer(tapped, { type: 'set/rename', title: 'X' })).past).toHaveLength(3);
+  });
 });
