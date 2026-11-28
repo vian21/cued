@@ -74,8 +74,10 @@ export function buildPlan(
     switch (track.kind) {
       case 'audio':
         for (const p of sp.placements) {
-          const song = set.songs[p.songId]?.song;
-          if (p.sourceStartBeat === null || !song?.audioId || audioTrackOf(set, song) !== track.id) continue;
+          const doc = set.songs[p.songId];
+          const song = doc?.song;
+          const item = doc?.arrangement.items.find((i) => i.id === p.itemId);
+          if (p.sourceStartBeat === null || !song?.audioId || audioTrackOf(set, song, item) !== track.id) continue;
           const startSec = out(p.outStartBeat);
           slices.push({
             trackId: track.id,

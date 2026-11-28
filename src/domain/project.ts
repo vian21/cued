@@ -28,7 +28,7 @@ import {
   updateItem,
 } from './arrangement';
 import type { SectionType } from './sectionTypes';
-import { type Gap, type SetDoc, type SetTempo, type SongDoc, type TrackKind, type TrackPatch, NO_GAP, clampGap, clampSetTempo, newTrack, updateTrack } from './set';
+import { type Gap, type SetDoc, type SetTempo, type SongDoc, type TrackKind, type TrackPatch, NO_GAP, audioTrackOf, clampGap, clampSetTempo, newTrack, updateTrack } from './set';
 import {
   type AudioSource,
   type SectionId,
@@ -132,6 +132,8 @@ export type SongAction =
   | { type: 'item/move'; songId: string; itemId: ItemId; toIndex: number }
   | { type: 'item/duplicate'; songId: string; itemId: ItemId; toIndex: number; idSeed: string }
   | { type: 'item/update'; songId: string; itemId: ItemId; patch: ItemPatch }
+  /** Moves one item's audio to an Audio Track; the Song's other items stay where they are. */
+  | { type: 'item/setAudioTrack'; songId: string; itemId: ItemId; trackId: string }
   | { type: 'arrangement/setDefaultCountIn'; songId: string; bars: CountInBars }
   | { type: 'arrangement/resetToSongOrder'; songId: string; idSeed: string }
   | { type: 'cue/add'; songId: string; itemId: ItemId; cue: string; kind?: CueKind; atBeat: number; idSeed: string }
@@ -286,9 +288,12 @@ function reduceSong(state: SetDoc, action: SongAction): ReduceResult {
       return put({ ...doc, song: { ...song, key: action.key?.trim() || null } });
 
     case 'song/setAudioTrack': {
+      // Moves the whole Song, including items moved on their own.
       const track = state.tracks.find((t) => t.id === action.trackId);
-      if (track?.kind !== 'audio' || song.audioTrackId === track.id) return ok(state);
-      return put({ ...doc, song: { ...song, audioTrackId: track.id } });
+      const moved = arrangement.items.some((i) => i.audioTrackId !== undefined);
+      if (track?.kind !== 'audio' || (song.audioTrackId === track.id && !moved)) return ok(state);
+      const items = arrangement.items.map(({ audioTrackId: _, ...i }) => i);
+      return put({ song: { ...song, audioTrackId: track.id }, arrangement: { ...arrangement, items } });
     }
 
     case 'song/setTempo': {
@@ -442,6 +447,15 @@ function reduceSong(state: SetDoc, action: SongAction): ReduceResult {
       return put({ ...doc, arrangement: duplicateItem(arrangement, action.itemId, idFactory(action.idSeed)(), action.toIndex) });
     case 'item/update':
       return put({ ...doc, arrangement: updateItem(arrangement, action.itemId, action.patch) });
+    case 'item/setAudioTrack': {
+      const item = arrangement.items.find((i) => i.id === action.itemId);
+      const track = state.tracks.find((t) => t.id === action.trackId);
+      if (!item || track?.kind !== 'audio' || audioTrackOf(state, song, item) === track.id) return ok(state);
+      // Back on the Song's Track, the item follows the Song again.
+      const { audioTrackId: _, ...rest } = item;
+      const next = audioTrackOf(state, song) === track.id ? rest : { ...rest, audioTrackId: track.id };
+      return put({ ...doc, arrangement: { ...arrangement, items: arrangement.items.map((i) => (i === item ? next : i)) } });
+    }
     case 'arrangement/setDefaultCountIn':
       return put({ ...doc, arrangement: setDefaultCountIn(arrangement, action.bars) });
 

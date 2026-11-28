@@ -92,7 +92,8 @@ function AudioLane({ track }: { track: Extract<Track, { kind: 'audio' }> }) {
         if (p.kind === 'pre-roll' || !p.sectionId) return null;
         const doc = set.songs[p.songId];
         const section = doc && getSection(doc.song, p.sectionId);
-        if (!doc?.song.audioId || !section || audioTrackOf(set, doc.song) !== track.id) return null;
+        const item = doc?.arrangement.items.find((i) => i.id === p.itemId);
+        if (!doc?.song.audioId || !section || audioTrackOf(set, doc.song, item) !== track.id) return null;
         const left = geo.x(p.outStartBeat);
         const width = geo.x(p.lengthBeats);
         const selected = view.selection?.kind === 'item' && view.selection.id === p.itemId;
@@ -126,7 +127,7 @@ function AudioLane({ track }: { track: Extract<Track, { kind: 'audio' }> }) {
                 return;
               }
               select();
-              dragToAudioTrack(e, track.id, (trackId) => cmd.moveRecordingToTrack(p.songId, trackId));
+              if (p.itemId) dragToAudioTrack(e, track.id, (trackId) => cmd.moveItemToTrack(p.songId, p.itemId!, trackId));
             }}
             onContextMenu={onContextMenu}
           >
@@ -151,8 +152,9 @@ function AudioLane({ track }: { track: Extract<Track, { kind: 'audio' }> }) {
 }
 
 /**
- * Dragging an audio region up or down onto another Audio Track moves the
- * recording there, as in Logic. The target lane lights up while dragging.
+ * Dragging an audio region up or down onto another Audio Track moves that
+ * region (its Arrangement item) there, as in Logic. The target lane lights up
+ * while dragging.
  */
 function dragToAudioTrack(e: React.PointerEvent, fromTrackId: string, onDrop: (trackId: string) => void) {
   const startY = e.clientY;

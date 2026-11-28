@@ -87,6 +87,30 @@ describe('Set', () => {
     expect(run([{ type: 'song/setAudioTrack', songId: 'A', trackId: click.id }], h)).toBe(h);
   });
 
+  it('moves one region (Arrangement item) to another Audio Track', () => {
+    const base = run([...songs, { type: 'track/add', kind: 'audio', idSeed: 'x' }]);
+    const first = base.present.tracks[0]!.id;
+    const second = base.present.tracks[base.present.tracks.length - 1]!.id;
+    const [only] = base.present.songs['A']!.arrangement.items;
+    const h = run([{ type: 'item/duplicate', songId: 'A', itemId: only!.id, toIndex: 1, idSeed: 'd' }], base);
+    const [a0, a1] = h.present.songs['A']!.arrangement.items;
+    const trackOf = (s: SetDoc, i: number) => audioTrackOf(s, s.songs['A']!.song, s.songs['A']!.arrangement.items[i]);
+
+    const moved = run([{ type: 'item/setAudioTrack', songId: 'A', itemId: a1!.id, trackId: second }], h).present;
+    expect([trackOf(moved, 0), trackOf(moved, 1)]).toEqual([first, second]);
+    expect(audioTrackOf(moved, moved.songs['B']!.song)).toBe(first);
+    // Back on the Song's Track, the item follows the Song again.
+    const back = run([{ type: 'item/setAudioTrack', songId: 'A', itemId: a1!.id, trackId: first }], { ...h, present: moved }).present;
+    expect(back.songs['A']!.arrangement.items[1]!.audioTrackId).toBeUndefined();
+    // Moving the Song takes every item with it.
+    const all = run([{ type: 'song/setAudioTrack', songId: 'A', trackId: first }], { ...h, present: moved }).present;
+    expect([trackOf(all, 0), trackOf(all, 1)]).toEqual([first, first]);
+    // Only Audio Tracks take audio; the item's current Track is a no-op.
+    const click = h.present.tracks.find((t) => t.kind === 'metronome')!;
+    expect(run([{ type: 'item/setAudioTrack', songId: 'A', itemId: a0!.id, trackId: click.id }], h)).toBe(h);
+    expect(run([{ type: 'item/setAudioTrack', songId: 'A', itemId: a0!.id, trackId: first }], h)).toBe(h);
+  });
+
   it('creates a Song without a recording, at the tempo given, that keeps its bars through tempo changes', () => {
     const h = run([{ type: 'song/create', songId: 'N', title: 'New', bars: 8, tempo: constantTempo(90, 3), key: 'G', idSeed: 'n' }]);
     const song = h.present.songs['N']!.song;

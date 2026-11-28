@@ -37,6 +37,8 @@ export interface ArrangementItem {
   /** null uses the Arrangement default. */
   countInBars: CountInBars | null;
   cues: readonly ItemCue[];
+  /** The Audio Track this item's audio plays on. Unset follows the Song's. */
+  audioTrackId?: string;
 }
 
 export interface Arrangement {

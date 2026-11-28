@@ -74,7 +74,7 @@ The right panel's second tab, like Ableton's browser: one searchable tree of Son
 
 **Track**:
 A named lane of the Set for display, playback, and export (one stem each). Each Track has its own mute, solo, volume, and pan. A new Set has one of each kind; any kind can be added more than once (for example an English and a French guide) or deleted:
-- **Audio**: Song recordings. Each recording plays on one Audio Track (the first, unless moved); a deleted Track's recordings move to the first one. It is silent while muted and during a Section Extension.
+- **Audio**: Song recordings. Each recording plays on one Audio Track (the first, unless moved), and a single region (Arrangement item) can be moved to another Audio Track on its own; a deleted Track's audio moves back to its Song's Track, or the first one. It is silent while muted and during a Section Extension.
 - **Click**: a metronome with its own click sound, following the Tempo Map and time signature, on every beat of the Set. A Song can have its own click sound on a Click Track; the other Songs use the Track's. The Track's controls show the sound at the current Song (the selected one, else the one at the playhead).
 - **Drone**: a pad in each Song's key (or the transposed key). An empty Set drones in the Set's own key over its empty bars; every new Song starts in the Set's key, so the Drone carries on over it.
 - **Guide Vocal**: recorded spoken cues in its own language (English or French). They announce Section Names, Count-Ins, and Dynamic Cues. The sample is chosen by exact Section Name first ("Chorus 2"), then by Section Type ("Chorus"). If neither exists, the cue is silent. There is no text-to-speech.
