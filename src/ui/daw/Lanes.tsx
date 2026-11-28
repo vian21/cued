@@ -153,17 +153,19 @@ function AudioLane({ track }: { track: Extract<Track, { kind: 'audio' }> }) {
 
 /**
  * Dragging an audio region up or down onto another Audio Track moves that
- * region (its Arrangement item) there, as in Logic. The target lane lights up
- * while dragging.
+ * region (its Arrangement item) there, as in Logic. The region follows the
+ * pointer and snaps onto the Audio Track lane under it, which lights up;
+ * dropped anywhere else, it goes back.
  */
-function dragToAudioTrack(e: React.PointerEvent, fromTrackId: string, onDrop: (trackId: string) => void) {
+function dragToAudioTrack(e: React.PointerEvent<HTMLElement>, fromTrackId: string, onDrop: (trackId: string) => void) {
+  const region = e.currentTarget;
   const startY = e.clientY;
   let moving = false;
   let target: HTMLElement | null = null;
   const laneAt = (x: number, y: number) =>
     document
       .elementsFromPoint(x, y)
-      .map((el) => el.closest<HTMLElement>('.lane[data-track-id]'))
+      .map((el) => el.closest<HTMLElement>('.lane.audio[data-track-id]'))
       .find((lane) => lane && lane.dataset['trackId'] !== fromTrackId) ?? null;
   const setTarget = (lane: HTMLElement | null) => {
     if (lane === target) return;
@@ -171,16 +173,27 @@ function dragToAudioTrack(e: React.PointerEvent, fromTrackId: string, onDrop: (t
     target = lane;
     target?.classList.add('drop-target');
   };
+  // Inline styles, not a class: React owns the region's className and may re-render it mid-drag.
+  const lift = (dy: number | null) => {
+    region.style.transform = dy === null ? '' : `translateY(${dy}px)`;
+    region.style.zIndex = dy === null ? '' : '10';
+    region.style.boxShadow = dy === null ? '' : '0 6px 16px rgb(0 0 0 / 0.5)';
+    region.style.pointerEvents = dy === null ? '' : 'none';
+  };
   const move = (ev: PointerEvent) => {
     if (!moving && Math.abs(ev.clientY - startY) < 6) return;
     moving = true;
     document.body.classList.add('is-moving-region');
-    setTarget(laneAt(ev.clientX, ev.clientY));
+    const lane = laneAt(ev.clientX, ev.clientY);
+    setTarget(lane);
+    const home = region.parentElement!.getBoundingClientRect();
+    lift(lane ? lane.getBoundingClientRect().top - home.top : ev.clientY - startY);
   };
   const up = () => {
     window.removeEventListener('pointermove', move);
     window.removeEventListener('pointerup', up);
     document.body.classList.remove('is-moving-region');
+    lift(null);
     const trackId = target?.dataset['trackId'];
     setTarget(null);
     if (moving && trackId) onDrop(trackId);
