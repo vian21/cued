@@ -76,7 +76,7 @@ The right panel's second tab, like Ableton's browser: one searchable tree of Son
 A named lane of the Set for display, playback, and export (one stem each). Each Track has its own mute, solo, volume, and pan. A new Set has one of each kind; any kind can be added more than once (for example an English and a French guide) or deleted:
 - **Audio**: Song recordings. Each recording plays on one Audio Track (the first, unless moved); a deleted Track's recordings move to the first one. It is silent while muted and during a Section Extension.
 - **Click**: a metronome with its own click sound, following the Tempo Map and time signature, on every beat of the Set. A Song can have its own click sound on a Click Track; the other Songs use the Track's. The Track's controls show the sound at the current Song (the selected one, else the one at the playhead).
-- **Drone**: a pad in each Song's key (or the transposed key). An empty Set drones in the Set's own key over its empty bars; every new Song starts in the Set's key, so the Drone carries on over it.
+- **Drone**: a pad in each Song's key (or the transposed key). An empty Set drones in the Set's own key over its empty bars; every new Song starts in the Set's key, so the Drone carries on over it, unless a key is detected in its recording.
 - **Guide Vocal**: recorded spoken cues in its own language (English or French). They announce Section Names, Count-Ins, and Dynamic Cues. The sample is chosen by exact Section Name first ("Chorus 2"), then by Section Type ("Chorus"). If neither exists, the cue is silent. There is no text-to-speech.
 
 **Guide Track**:
@@ -99,7 +99,7 @@ Click bars (1, 2, or 4) before playback starts, like Logic's count-in. It is hea
 ### Import, Analysis, and Export
 
 **Import**:
-Inserting an audio file into a Set (Insert Audio File…, or dropping files on the timeline). Each file becomes a new Song with one Section.
+Inserting an audio file into a Set (Insert Audio File…, or dropping files on the timeline). Each file becomes a new Song with one Section. Its tempo, bar 1, meter, and key are detected on the way in, each with a confidence, and stay editable.
 
 **Tempo Map**:
 The detected or edited beat positions of a Song: tempo segments, each with a BPM and a time signature (beats per bar and a note value such as 6/8). It can describe a constant BPM or a changing tempo. The Tempo track draws it as a line whose points drag to change the tempo.

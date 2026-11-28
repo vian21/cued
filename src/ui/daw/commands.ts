@@ -9,7 +9,7 @@ import { type Gap, type Track, type TrackKind, MAX_GAP_BARS, MAX_GAP_SEC, TRACK_
 
 type ClickTrack = Extract<Track, { kind: 'metronome' }>;
 import { type SectionType, SECTION_TYPES, defaultSectionName, sectionTypeLabel } from '../../domain/sectionTypes';
-import { MAX_SONG_BEATS, getSection, hasAudio, sectionRange } from '../../domain/song';
+import { type Detection, MAX_SONG_BEATS, getSection, hasAudio, sectionRange } from '../../domain/song';
 import { itemSpan, songAt, songSpan, sourceAt, sourceNear } from '../../domain/setProjection';
 import {
   BEAT_UNITS,
@@ -52,6 +52,12 @@ interface SongSheetValues {
   key: string | null;
   /** Length of the Song's recording; null for a Song without one, whose length is set in bars. */
   recordingSec: number | null;
+  detected?: Detection;
+}
+
+/** "Detected · 92%" beside a field while it holds the detected value. */
+function detectedSuffix(matches: (values: Record<string, string>) => boolean, confidence: number) {
+  return (values: Record<string, string>) => (matches(values) ? `Detected · ${Math.round(confidence * 100)}%` : '');
 }
 
 /**
@@ -61,6 +67,7 @@ interface SongSheetValues {
  */
 function songSheet(title: string, submitLabel: string, init: SongSheetValues): PromptSpec {
   const rec = init.recordingSec;
+  const d = init.detected;
   const bars: PromptSpec['fields'] = rec === null ? [{ key: 'bars', label: 'Length (bars):', kind: 'number', value: init.bars, min: 1, max: MAX_SONG_BEATS / 16, step: 1 }] : [];
   const duration: PromptSpec['fields'][number] =
     rec === null
@@ -72,11 +79,35 @@ function songSheet(title: string, submitLabel: string, init: SongSheetValues): P
     fields: [
       { key: 'title', label: 'Name:', kind: 'text', value: init.title },
       ...bars,
-      { key: 'bpm', label: 'Tempo (bpm):', kind: 'number', value: init.bpm, min: MIN_BPM, max: MAX_BPM, step: 1 },
-      { key: 'beats', label: 'Beats per bar:', kind: 'number', value: init.beatsPerBar, min: 1, max: 16, step: 1 },
+      {
+        key: 'bpm',
+        label: 'Tempo (bpm):',
+        kind: 'number',
+        value: init.bpm,
+        min: MIN_BPM,
+        max: MAX_BPM,
+        suffix: d && detectedSuffix((x) => Math.abs(Number(x['bpm']) - d.bpm) < 0.005, d.tempoConfidence),
+      },
+      {
+        key: 'beats',
+        label: 'Beats per bar:',
+        kind: 'number',
+        value: init.beatsPerBar,
+        min: 1,
+        max: 16,
+        step: 1,
+        suffix: d && detectedSuffix((x) => Number(x['beats']) === d.beatsPerBar, d.meterConfidence),
+      },
       duration,
       { key: 'unit', label: 'Beat:', kind: 'select', value: String(init.beatUnit), options: BEAT_UNITS.map((u) => ({ value: String(u), label: `${NOTE_VALUES[u]} (/${u})` })) },
-      { key: 'key', label: 'Key:', kind: 'select', value: init.key ?? '', options: [{ value: '', label: 'Not Set' }, ...SONG_KEYS.map((k) => ({ value: k, label: k }))] },
+      {
+        key: 'key',
+        label: 'Key:',
+        kind: 'select',
+        value: init.key ?? '',
+        options: [{ value: '', label: 'Not Set' }, ...SONG_KEYS.map((k) => ({ value: k, label: k }))],
+        suffix: d?.key ? detectedSuffix((x) => x['key'] === d.key, d.keyConfidence) : undefined,
+      },
     ],
     validate: (x) => {
       const bars = Number(x['bars'] ?? 1);
@@ -257,6 +288,7 @@ export function commands(ws: Workspace) {
           beatUnit: beatUnitOf(first),
           key: s.key,
           recordingSec: hasAudio(s) ? beatToSec(s.tempo, s.endBeat) - beatToSec(s.tempo, s.startBeat) : null,
+          detected: s.detected,
         }),
       );
       if (!v) return;

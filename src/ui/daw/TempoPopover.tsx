@@ -1,7 +1,7 @@
 /**
  * Tempo and grid setup for one Song: its opening BPM (with tap tempo) and where
  * bar 1 falls in the recording. Opened from the LCD tempo, the Tempo track, or
- * a Song's menu. Automatic detection comes in iteration 4.
+ * a Song's menu. Import sets both from analysis (src/analysis).
  */
 import { useEffect, useRef, useState } from 'react';
 import { MAX_BPM, MIN_BPM } from '../../domain/tempo';

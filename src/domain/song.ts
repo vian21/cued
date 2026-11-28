@@ -30,6 +30,21 @@ export const isMarked = (section: Section): boolean => section.type !== null;
 /** Where a Song's recording comes from, so a saved Set can load it again. `none`: a Song arranged without a recording. */
 export type AudioSource = { kind: 'file'; fileName: string } | { kind: 'demo' } | { kind: 'none' };
 
+/**
+ * What analysis found in a recording on import, each with a confidence from 0
+ * to 1. Kept as found: the Song's own tempo, meter, and key may have been
+ * corrected since.
+ */
+export interface Detection {
+  bpm: number;
+  tempoConfidence: number;
+  beatsPerBar: number;
+  meterConfidence: number;
+  /** null when no key was found (silence, or only drums). */
+  key: string | null;
+  keyConfidence: number;
+}
+
 export interface Song {
   id: string;
   title: string;
@@ -48,6 +63,8 @@ export interface Song {
   /** Song end boundary (whole beat). */
   endBeat: number;
   sections: readonly Section[];
+  /** Set for a recording that was analyzed on import. */
+  detected?: Detection;
 }
 
 export const MIN_SECTION_BEATS = 1;
