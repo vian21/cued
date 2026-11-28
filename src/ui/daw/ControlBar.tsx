@@ -98,7 +98,13 @@ export function ControlBar({ onClose }: { onClose: () => void }) {
           </button>
         </div>
 
-        <button className="btn tap" title="Tap Tempo (⇧T)" onPointerDown={(e) => e.button === 0 && cmd.tapTempo()}>
+        {/* Taps on press, like a hardware switch; Enter and Space (a click with no pointer, detail 0) tap too. */}
+        <button
+          className="btn tap"
+          title="Tap Tempo (⇧T)"
+          onPointerDown={(e) => e.button === 0 && cmd.tapTempo()}
+          onClick={(e) => e.detail === 0 && cmd.tapTempo()}
+        >
           TAP
         </button>
 
