@@ -472,3 +472,5 @@ body.is-col-resizing, body.is-col-resizing * { cursor: col-resize !important; }
 /* Tap tempo: reacts on press, like a hardware tap switch. */
 .btn.tap { font-size: 10.5px; font-weight: 700; letter-spacing: 0.5px; min-width: 38px; }
 .btn.tap:active { background: var(--blue); color: #fff; }
+
+body.is-moving-region, body.is-moving-region * { cursor: grabbing !important; }

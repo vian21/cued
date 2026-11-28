@@ -126,6 +126,7 @@ function AudioLane({ track }: { track: Extract<Track, { kind: 'audio' }> }) {
                 return;
               }
               select();
+              dragToAudioTrack(e, track.id, (trackId) => cmd.moveRecordingToTrack(p.songId, trackId));
             }}
             onContextMenu={onContextMenu}
           >
@@ -147,6 +148,43 @@ function AudioLane({ track }: { track: Extract<Track, { kind: 'audio' }> }) {
       {menu.element}
     </div>
   );
+}
+
+/**
+ * Dragging an audio region up or down onto another Audio Track moves the
+ * recording there, as in Logic. The target lane lights up while dragging.
+ */
+function dragToAudioTrack(e: React.PointerEvent, fromTrackId: string, onDrop: (trackId: string) => void) {
+  const startY = e.clientY;
+  let moving = false;
+  let target: HTMLElement | null = null;
+  const laneAt = (x: number, y: number) =>
+    document
+      .elementsFromPoint(x, y)
+      .map((el) => el.closest<HTMLElement>('.lane[data-track-id]'))
+      .find((lane) => lane && lane.dataset['trackId'] !== fromTrackId) ?? null;
+  const setTarget = (lane: HTMLElement | null) => {
+    if (lane === target) return;
+    target?.classList.remove('drop-target');
+    target = lane;
+    target?.classList.add('drop-target');
+  };
+  const move = (ev: PointerEvent) => {
+    if (!moving && Math.abs(ev.clientY - startY) < 6) return;
+    moving = true;
+    document.body.classList.add('is-moving-region');
+    setTarget(laneAt(ev.clientX, ev.clientY));
+  };
+  const up = () => {
+    window.removeEventListener('pointermove', move);
+    window.removeEventListener('pointerup', up);
+    document.body.classList.remove('is-moving-region');
+    const trackId = target?.dataset['trackId'];
+    setTarget(null);
+    if (moving && trackId) onDrop(trackId);
+  };
+  window.addEventListener('pointermove', move);
+  window.addEventListener('pointerup', up);
 }
 
 function RegionWave({ songId, sourceStartBeat, lengthBeats, width }: { songId: string; sourceStartBeat: number; lengthBeats: number; width: number }) {
