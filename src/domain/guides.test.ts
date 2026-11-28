@@ -74,4 +74,14 @@ describe('meter accents', () => {
     expect(p.tempo.segments).toEqual([{ startBeat: 0, bpm: 120, beatsPerBar: 4, accents }]);
     expect(clicks(guideSchedule(s, p))).toEqual([[0, 'x'], [1, '.'], [3, '.'], [4, 'x'], [5, '.'], [7, '.']]);
   });
+
+  it('keeps the grouping of a bar that a pickup splits and the projection joins back', () => {
+    const tempo = { originSec: 0, segments: [{ startBeat: 0, bpm: 120, beatsPerBar: 7, beatUnit: 8, grouping: [2, 2, 3] }] };
+    // A Verse that starts on beat 4 of bar 2 (a four-beat pickup into bar 3).
+    let s = createSong({ id: 'song', title: 'Pickup', durationSec: 14, tempo, firstSectionId: 's0' });
+    s = addCut(s, 10, 's1')!.song;
+    s = setSectionType(s, 's1', 'verse');
+    const p = projectArrangement(s, insertItem(emptyArrangement(), newItem('i0', 's1')));
+    expect(p.tempo.segments.map((g) => [g.beatsPerBar, g.grouping])).toEqual([[7, [2, 2, 3]]]);
+  });
 });

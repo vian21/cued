@@ -62,6 +62,8 @@ interface OutBar {
   /** Set only when the source meter has its own grouping or accents, so plain meters project as before. */
   grouping?: readonly number[];
   accents?: readonly Accent[];
+  /** The source meter's grouping, kept on a partial bar so it comes back when the bar rejoins. */
+  sourceGrouping?: readonly number[];
 }
 
 /** An output bar playing `length` beats of a source bar from beat `from` of it. */
@@ -69,7 +71,11 @@ function outBar(seg: TempoSegment, length = seg.beatsPerBar, from = 0): OutBar {
   const bar: OutBar = { length, nominal: seg.beatsPerBar, bpm: seg.bpm, unit: beatUnitOf(seg) };
   if (!seg.grouping && !seg.accents) return bar;
   const whole = from === 0 && length === seg.beatsPerBar;
-  return { ...bar, ...(whole && seg.grouping ? { grouping: seg.grouping } : {}), accents: accentsOf(seg).slice(from, from + length) };
+  return {
+    ...bar,
+    ...(seg.grouping ? (whole ? { grouping: seg.grouping } : { sourceGrouping: seg.grouping }) : {}),
+    accents: accentsOf(seg).slice(from, from + length),
+  };
 }
 
 const sameList = <T>(a: readonly T[] | undefined, b: readonly T[] | undefined) => JSON.stringify(a) === JSON.stringify(b);
@@ -208,7 +214,13 @@ function joinShortBars(bars: OutBar[]): OutBar[] {
       prev.length + bar.length === prev.nominal &&
       !!prev.accents === !!bar.accents
     ) {
-      out[out.length - 1] = { ...prev, length: prev.nominal, ...(prev.accents && bar.accents ? { accents: [...prev.accents, ...bar.accents] } : {}) };
+      const { sourceGrouping, ...joined } = prev;
+      out[out.length - 1] = {
+        ...joined,
+        length: prev.nominal,
+        ...(prev.accents && bar.accents ? { accents: [...prev.accents, ...bar.accents] } : {}),
+        ...(sourceGrouping && sameList(sourceGrouping, bar.sourceGrouping) ? { grouping: sourceGrouping } : {}),
+      };
       continue;
     }
     out.push(bar);
