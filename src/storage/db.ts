@@ -5,7 +5,7 @@
  * - audio: the original recording files, keyed by audio id, tagged with their Set.
  * - views: per-Set window state (zoom, mix, panels), so a Set reopens as it was left.
  */
-import { type SetDoc, normalizeSet } from '../domain/set';
+import { type SetDoc, audioIdsOf, normalizeSet } from '../domain/set';
 
 const DB_NAME = 'cued';
 const VERSION = 1;
@@ -77,6 +77,20 @@ export async function deleteSet(id: string): Promise<void> {
   await run('views', 'readwrite', (s) => s.delete(id));
 }
 
+/** Stores a whole Set at once (an opened .cued file): its recordings, its view, then the Set itself. */
+export async function storeSet(doc: SetDoc, view: unknown, audio: ReadonlyMap<string, Blob>): Promise<void> {
+  const d = await db();
+  await new Promise<void>((resolve, reject) => {
+    const tx = d.transaction(['audio', 'views', 'sets'], 'readwrite');
+    for (const [audioId, blob] of audio) tx.objectStore('audio').put({ setId: doc.id, blob } satisfies AudioRecord, audioId);
+    if (view !== null) tx.objectStore('views').put(view, doc.id);
+    tx.objectStore('sets').put({ id: doc.id, title: doc.title, updatedAt: Date.now(), songCount: doc.order.length, doc } satisfies SetRecord);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error ?? new Error('Local storage failed'));
+    tx.onabort = () => reject(tx.error ?? new Error('Local storage was aborted (is the disk full?)'));
+  });
+}
+
 export async function putAudio(setId: string, audioId: string, blob: Blob): Promise<void> {
   const record: AudioRecord = { setId, blob };
   await run('audio', 'readwrite', (s) => s.put(record, audioId));
@@ -89,7 +103,7 @@ export async function getAudio(audioId: string): Promise<Blob | null> {
 
 /** Removes recordings of a Set that no Song uses any more (kept until then so Undo can bring a Song back). */
 export async function pruneAudio(doc: SetDoc): Promise<void> {
-  const used = new Set(Object.values(doc.songs).flatMap((d) => (d.song.audioId ? [d.song.audioId] : [])));
+  const used = new Set(audioIdsOf(doc));
   await deleteAudioWhere((r, key) => r.setId === doc.id && !used.has(key));
 }
 

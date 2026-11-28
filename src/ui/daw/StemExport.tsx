@@ -11,6 +11,7 @@ import { type ExportProblem, problemLabel } from '../../export/checks';
 import { renderStems } from '../../export/stems';
 import type { BitDepth } from '../../export/wav';
 import type { PromptSpec } from '../Dialog';
+import { download } from '../files';
 import { mixOf, type ViewState } from './view';
 
 const SAMPLE_RATES = [44100, 48000] as const;
@@ -112,15 +113,4 @@ function loadSample(url: string): Promise<AudioBuffer | null> {
     samples.set(url, pending);
   }
   return pending;
-}
-
-function download(blob: Blob, name: string): void {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = name;
-  document.body.append(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }

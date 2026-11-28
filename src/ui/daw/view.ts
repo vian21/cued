@@ -111,6 +111,14 @@ export const SAVED_VIEW_KEYS = [
 ] as const;
 export type SavedView = Pick<ViewState, (typeof SAVED_VIEW_KEYS)[number]>;
 
+/** The saved fields of a view, leaving out any others (a view read from a file may have more). */
+export function savedViewOf(view: ViewState): SavedView;
+export function savedViewOf(view: object): Partial<SavedView>;
+export function savedViewOf(view: object): Partial<SavedView> {
+  const fields = view as Record<string, unknown>;
+  return Object.fromEntries(SAVED_VIEW_KEYS.flatMap((k) => (k in fields ? [[k, fields[k]]] : []))) as Partial<SavedView>;
+}
+
 export type ViewAction =
   | { type: 'set'; patch: Partial<ViewState> }
   | { type: 'zoom'; factor: number }

@@ -93,7 +93,7 @@ Cued applies these rules automatically. Each edit can be undone, and a toast say
 
 ### Persistence and privacy
 - IndexedDB autosaves each Set about half a second after every change (the control bar shows Saved / Saving… / Not saved). The original audio files are stored as Blobs and decoded when the Set opens; window state (zoom, panels, mix) is saved per Set.
-- `.cued` files (a zip of the Set JSON plus audio) carry Sets between devices.
+- `.cued` files carry Sets between browsers and computers: File ▸ Save a Copy… downloads a stored zip of `cued.json` (format version), `set.json` (the Set), `view.json` (the saved view), and `audio/<audioId>` for each recording the Set uses. Open… on the start screen, or dropping a `.cued` file on the window, opens it as a new Set (new Set and audio ids), so it never replaces a Set already on the computer.
 - Audio never leaves the device.
 - Offline: after one visit the app opens and plays with no network. A service worker (production builds only) precaches the app shell, caches the whole sample pack in the background (about 56 MB, so keys, click sounds, and cues can change at a venue), and picks up a new deploy on the next load; a new sample pack re-downloads only the files that changed.
 
@@ -115,7 +115,7 @@ src/
   audio/       Web Audio adapters: decode, waveform peaks, preview engine, offline render, pitch shift
   analysis/    BPM/key/meter detection adapter (permissive licenses only, ADR 0004)
   export/      stems (WAV), Ableton .als writer, MIDI writer, zip packaging
-  storage/     IndexedDB autosave (sets, audio, views); .cued files later
+  storage/     IndexedDB autosave (sets, audio, views); .cued files
   offline/     service worker (app shell + sample cache), built by scripts/serviceWorkerPlugin.ts
   ui/          React components; holds only view state and calls domain actions
 ```
@@ -157,6 +157,7 @@ Each iteration ends with a prototype the client can try and give feedback on.
 5. **Export**: WAV stems, `.als`, MIDI, zip, and the pre-export checks. Check the result in Ableton and Logic.
    - Stems and zip done (2026-11-27); `.als`, MIDI (tempo + markers), and the remaining checks to come.
 6. **Portability**: `.cued` files to move Sets between computers.
+   - Done (2026-11-27): File ▸ Save a Copy…, Open… on the start screen, and dropping a `.cued` file on the window.
 7. **Transposition**: pick and test a pitch-shift library, then wire it into preview and export.
 
 ## Open questions

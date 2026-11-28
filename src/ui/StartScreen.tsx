@@ -1,19 +1,21 @@
 /**
  * Start screen, like Logic's project chooser: name a new Set, reopen a recent
- * one, or open the demo. A new Set starts empty; recordings are added in the
+ * one, open a .cued file (as a new Set), or open the demo. A new Set starts empty; recordings are added in the
  * main window (Insert Audio File, or drop files on the Audio Track).
  */
 import { useEffect, useState } from 'react';
 import { idFactory } from '../domain/project';
 import { type SetDoc, createSet } from '../domain/set';
+import { CUED_EXTENSION } from '../storage/cuedFile';
 import { type SetSummary, deleteSet, listSets, loadSet, saveSet } from '../storage/db';
 import { Icon } from './daw/icons';
 import { useContextMenu } from './daw/Menu';
 import { useDialog } from './Dialog';
+import { pickFiles } from './files';
 import { createDemoSet } from './importAudio';
 import { newId } from './store';
 
-export function StartScreen({ onOpen }: { onOpen: (doc: SetDoc, isNew: boolean) => void }) {
+export function StartScreen({ onOpen, onOpenFile }: { onOpen: (doc: SetDoc, isNew: boolean) => void; onOpenFile: (file: File) => void }) {
   const [name, setName] = useState('');
   const [recent, setRecent] = useState<SetSummary[] | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
@@ -51,6 +53,10 @@ export function StartScreen({ onOpen }: { onOpen: (doc: SetDoc, isNew: boolean) 
       if (!doc) throw new Error('This Set is no longer saved on this computer.');
       onOpen(doc, false);
     });
+  const openFile = async () => {
+    const [file] = await pickFiles(CUED_EXTENSION, false);
+    if (file) onOpenFile(file);
+  };
   const demo = () => void attempt('Building the demo…', async () => onOpen(await createDemoSet(), true));
 
   const rename = async (s: SetSummary) => {
@@ -77,6 +83,9 @@ export function StartScreen({ onOpen }: { onOpen: (doc: SetDoc, isNew: boolean) 
           </button>
           <button className="browser-item" onClick={demo} disabled={!!busy}>
             <Icon.wave /> <span className="grow">Demo Set</span>
+          </button>
+          <button className="browser-item" onClick={() => void openFile()} disabled={!!busy}>
+            <Icon.folder /> <span className="grow">Open…</span>
           </button>
         </aside>
         <main>

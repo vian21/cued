@@ -8,7 +8,7 @@ import { type MeterFields, accentsOf, accentsText, defaultAccents, meterFields, 
 import { SONG_KEYS } from '../../domain/keys';
 import type { Action } from '../../domain/project';
 import { addTap, tapBpm } from '../../domain/tapTempo';
-import { type Gap, type Track, type TrackKind, MAX_GAP_BARS, MAX_GAP_SEC, TRACK_LABELS, clickKitFor, gapText, setTempoMap } from '../../domain/set';
+import { type Gap, type Track, type TrackKind, MAX_GAP_BARS, MAX_GAP_SEC, TRACK_LABELS, audioIdsOf, clickKitFor, gapText, setTempoMap } from '../../domain/set';
 
 type ClickTrack = Extract<Track, { kind: 'metronome' }>;
 import { type SectionType, SECTION_TYPES, defaultSectionName, sectionTypeLabel } from '../../domain/sectionTypes';
@@ -31,8 +31,11 @@ import {
 } from '../../domain/tempo';
 import type { PromptSpec } from '../Dialog';
 import { AUDIO_ACCEPT, isAudioFile } from '../importAudio';
+import { download, pickFiles } from '../files';
+import { cuedFileName, packSet } from '../../storage/cuedFile';
+import { getAudio } from '../../storage/db';
 import { newId } from '../store';
-import { type Selection, clampZoom, mixOf } from './view';
+import { type Selection, clampZoom, mixOf, savedViewOf } from './view';
 import type { Workspace } from './workspace';
 
 /** The current tap tempo run (session state, shared by every trigger). */
@@ -229,6 +232,18 @@ export function commands(ws: Workspace) {
       if (span) seekBeat(span.startBeat);
     },
 
+    // ---- File ------------------------------------------------------------------
+    /** Save a Copy: the Set, its view, and its recordings as a .cued file. */
+    saveCopy: async () => {
+      try {
+        const blobs = await Promise.all(audioIdsOf(set).map(async (id) => [id, await getAudio(id)] as const));
+        const audio = new Map(blobs.flatMap(([id, blob]) => (blob ? [[id, blob] as const] : [])));
+        download(await packSet({ doc: set, view: savedViewOf(view), audio }), cuedFileName(set.title));
+      } catch (e) {
+        await prompt({ title: 'Save Failed', message: e instanceof Error ? e.message : String(e), fields: [], submitLabel: 'OK' });
+      }
+    },
+
     // ---- Songs -----------------------------------------------------------------
     /** Where a Song inserted at `outBeat` goes: after the Song under it, or at the end. */
     insertIndexAt: (outBeat: number) => {
@@ -238,7 +253,7 @@ export function commands(ws: Workspace) {
       return outBeat < (span.startBeat + span.endBeat) / 2 ? index : index + 1;
     },
     insertAudio: async (index = set.order.length, trackId?: string) => {
-      const files = await pickFiles(AUDIO_ACCEPT);
+      const files = (await pickFiles(AUDIO_ACCEPT)).filter(isAudioFile);
       if (files.length) await ws.insertFiles(files, index, trackId);
     },
     /** A Song without a recording, for arranging and singing along. Starts at the Set tempo and key. */
@@ -464,16 +479,3 @@ export function commands(ws: Workspace) {
 }
 
 export type Commands = ReturnType<typeof commands>;
-
-/** Opens the system file picker and resolves with the chosen audio files. */
-export function pickFiles(accept: string): Promise<File[]> {
-  return new Promise((resolve) => {
-    const input = document.createElement('input');
-    input.type = 'file';
-    input.accept = accept;
-    input.multiple = true;
-    input.onchange = () => resolve(Array.from(input.files ?? []).filter(isAudioFile));
-    input.addEventListener('cancel', () => resolve([]));
-    input.click();
-  });
-}
