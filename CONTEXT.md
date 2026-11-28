@@ -9,23 +9,26 @@ This file is the glossary. Use these terms in code, UI copy, and docs. Product s
 ### Core Domain
 
 **Song**:
-An audio recording with musical metadata (BPM, key, time signature, Tempo Map), its Sections, and an Arrangement.
+One song in a Set, with musical metadata (BPM, key, time signature, Tempo Map), its Sections, and an Arrangement. A Song may have a recording, or none: a Song without one is created with a name and a length in bars, for arranging and singing along.
 _Avoid_: Track, piece, file.
 
-**Setlist**:
-An ordered collection of Songs for a service or event, with a gap between consecutive Songs.
-_Avoid_: Playlist, service plan.
+**Set**:
+The document a user creates, saves, and opens: an ordered list of Songs for a service or event, played back to back on one timeline with a Gap before each Song, plus the Tracks that play over all of them. A new Set needs only a name; Songs are added with New Song or by inserting audio files. The Set has its own tempo, used by an empty Set and as the start of each new Song.
+_Avoid_: Project, Setlist, playlist, service plan.
+
+**Gap**:
+Silence before a Song in a Set, in bars (at the previous Song's last tempo) or seconds. Guide Vocals and Drones are silent during a Gap. The Click keeps time through a Gap in bars and pauses for a Gap in seconds.
 
 **Arrangement**:
 The ordered list of Arrangement Items that defines how a Song is played in rehearsal.
 _Avoid_: Structure, flow, plan.
 
 **Arrangement Item**:
-One placement of a specific Section in an Arrangement, with a repeat count. The same Section can be placed more than once.
-_Avoid_: Block (a "block" is only how an Arrangement Item looks in the Arrangement View), row, entry.
+One placement of a specific Section in an Arrangement, with a repeat count. The same Section can be placed more than once. A Song always keeps at least one: deleting its only item unmarks that Section instead, so the Song stays in the Set.
+_Avoid_: Block, row, entry.
 
 **Section**:
-A region of Song audio between two consecutive Cut Markers. Each Section has a Section Type and a Section Name, and keeps a stable identity across marker edits.
+A stretch of a Song between two consecutive Cut Markers. Each Section has a Section Type and a Section Name, and keeps a stable identity across marker edits. A new Song is one **unmarked** Section (no type, no name, no marker, no Count-In); the user marks Sections in it with New Section Here, and resizes them by dragging a marker's edges or in Section Settings. In a Song without a recording there is no empty space between Sections: a new Section starts where the unmarked stretch does, and making a Section longer or shorter moves the Sections after it.
 _Avoid_: Part, segment, region.
 
 **Section Type**:
@@ -37,7 +40,10 @@ The name users see on a Section. It defaults to the Section Type. Users may chan
 _Avoid_: Label, title.
 
 **Cut Marker**:
-A boundary point on the waveform. The Cut Markers split the Song audio into consecutive regions with no gaps or overlaps. Song start and Song end are fixed boundaries. Cut Markers snap to bars by default.
+A boundary point on the waveform. The Cut Markers split the Song audio into consecutive regions with no gaps or overlaps. Cut Markers snap to bars by default.
+
+**Song Boundary**:
+The Song start and Song end inside its recording. They can be moved (Set Song Start Here, Set Song End Here) to trim count-offs or applause; Sections left outside are dropped. Split Song Here turns one recording into two Songs, for a medley or a recording of a whole service.
 _Avoid_: Split point, slice, break.
 
 **Section Extension**:
@@ -46,63 +52,79 @@ _Avoid_: Blank Section, empty section.
 
 ### Views
 
-**Cut Mode**:
-The mode opened after Import. The Cut tool is active, and the user places Cut Markers to define Sections.
+**Scissors**:
+The tool that cuts an Audio region, which places a Cut Marker in its Section. ⌘T does the same at the playhead.
 
-**Arrangement View**:
-A horizontal row of blocks, one per Arrangement Item. Each block shows the Section Name, repeat count, length in bars, and Section Type color. The user changes order and repeat counts here.
+**Tracks Area**:
+The main window, modeled on Logic Pro. Global tracks sit at the top (Songs, Arrangement, Tempo, Signature), then the ruler, then one lane per Track. It always shows the arranged Set.
 
-**Timeline View**:
-A bar-and-beat view of the waveform, beat ruler, Cut Markers, playhead, Section Names, and Track Lanes. The user makes precise timing edits here.
+**Songs Row**:
+The top global track: one block per Song with its key, tempo, and Gap. Songs are reordered, renamed, split, and trimmed here.
+
+**Arrangement Track**:
+The global track that shows one arrangement marker per Arrangement Item. Users reorder, copy, and configure Arrangement Items here.
+
+**Arrangement List**:
+The right panel's first tab, like Ardour's Arrangement sidebar: every Song with its Arrangement Items and their start and end bars. Items are dragged to reorder, Option-dragged to copy.
+
+**Browser**:
+The right panel's second tab, like Ableton's browser: one searchable tree of Songs and their Sections, Dynamic Cues, Guide Vocal samples, Click Sounds, and Drone Keys.
 
 ### Tracks
 
-**Track Lane**:
-A lane for display and playback in the Timeline View. Each lane has its own mute and solo. There are four fixed lanes:
-- **Audio**: the Song audio. It is silent while muted and during a Section Extension.
-- **Metronome**: a click that follows the Tempo Map and time signature.
-- **Drone**: a pad sample in the Song's key (or in the transposed key).
-- **Guide Vocal**: recorded spoken cues in English or French. They announce Section Names, Count-Ins, and Dynamic Cues. The sample is chosen by exact Section Name first ("Chorus 2"), then by Section Type ("Chorus"). If neither exists, the cue is silent. There is no text-to-speech.
+**Track**:
+A named lane of the Set for display, playback, and export (one stem each). Each Track has its own mute, solo, volume, and pan. A new Set has one of each kind; any kind can be added more than once (for example an English and a French guide) or deleted:
+- **Audio**: Song recordings. Each recording plays on one Audio Track (the first, unless moved); a deleted Track's recordings move to the first one. It is silent while muted and during a Section Extension.
+- **Click**: a metronome with its own click sound, following the Tempo Map and time signature, on every beat of the Set. A Song can have its own click sound on a Click Track; the other Songs use the Track's. The Track's controls show the sound at the current Song (the selected one, else the one at the playhead).
+- **Drone**: a pad in each Song's key (or the transposed key). An empty Set drones in the Set's own key over its empty bars; every new Song starts in the Set's key, so the Drone carries on over it.
+- **Guide Vocal**: recorded spoken cues in its own language (English or French). They announce Section Names, Count-Ins, and Dynamic Cues. The sample is chosen by exact Section Name first ("Chorus 2"), then by Section Type ("Chorus"). If neither exists, the cue is silent. There is no text-to-speech.
 
 **Guide Track**:
-Any Track Lane except Audio: Metronome, Drone, or Guide Vocal.
+Any Track except Audio: Click, Drone, or Guide Vocal.
 _Avoid_: Guide.
 
 **Dynamic Cue**:
 A spoken performance instruction such as "All In", "Build", "Last Time", or "Key Change Up". It is placed at a bar inside an Arrangement Item and plays on the Guide Vocal lane.
 _Avoid_: Cue (by itself), instruction.
 
+**Placed Guide Sample**:
+A Dynamic Cue, spoken Section Name, or count dragged from the Browser to a bar of a Guide Vocal Track. Like a Dynamic Cue, it belongs to the Arrangement Item it lands in and moves with it.
+
 **Count-In**:
 A Guide Vocal cue that announces the next Section and counts into it, for example "Chorus... 2, 3, 4". It plays over the last one or two bars before that Section. Before the first Section it plays over added pre-roll bars.
+
+**Playback Count-in**:
+Click bars (1, 2, or 4) before playback starts, like Logic's count-in. It is heard even when the Click Tracks are muted. Not to be confused with the spoken Count-In.
 
 ### Import, Analysis, and Export
 
 **Import**:
-Loading a Song from an audio file, or starting a blank Song. Import gives a Song draft, which then opens in Cut Mode.
+Inserting an audio file into a Set (Insert Audio File…, or dropping files on the timeline). Each file becomes a new Song with one Section.
 
 **Tempo Map**:
-The detected or edited beat positions of a Song. It can describe a constant BPM or a changing tempo.
+The detected or edited beat positions of a Song: tempo segments, each with a BPM and a time signature (beats per bar and a note value such as 6/8). It can describe a constant BPM or a changing tempo. The Tempo track draws it as a line whose points drag to change the tempo.
 
 **Transposition**:
 A key change, chosen by the user, that shifts the pitch of the Audio and Drone lanes without changing tempo.
 
 **Export**:
-Turning the expanded Arrangement timing into DAW-ready files: audio rendered from the Track Lanes, a Tempo Map, and Section markers.
+Turning the expanded Arrangement timing into DAW-ready files: one audio stem per Track, a Tempo Map, and Section markers.
 
 ## Relationships
 
-- A **Setlist** holds an ordered list of **Songs**. A Song can belong to many Setlists.
+- A **Set** holds an ordered list of **Songs** and a list of **Tracks**. A Song belongs to one Set.
 - A **Song** has one **Arrangement** in the MVP.
 - An **Arrangement** holds an ordered list of **Arrangement Items**. Each one points to one **Section** and has a repeat count.
 - A **Section** sits between two consecutive boundaries (Cut Markers, Song start, or Song end).
 - Repeats in an **Arrangement Item** become back-to-back copies of its Section in the timeline. The timeline is always computed from the Arrangement; it is never stored.
-- The **Arrangement View** and the **Timeline View** both display the same Arrangement.
+- The **Arrangement Track**, the **Arrangement List**, and the Tracks show the same arranged Set.
 - **Transposition** changes the **Drone** key along with the Audio pitch.
 
 ## Resolved Ambiguities
 
-- "Block" means how an **Arrangement Item** is drawn in the Arrangement View. It is not a model entity.
-- "Track" means a **Track Lane** inside Cued. "Audio track" is used only for exported DAW tracks.
+- An arrangement marker is how an **Arrangement Item** is drawn on the Arrangement Track. It is not a separate model entity.
+- "Track" means a **Track** of the Set. Exported audio files are stems.
+- Free text Markers were removed (2026-11-26): the Songs Row and the Arrangement Track carry the structure.
 - "Guide" means a **Guide Track**.
 - "Blank Section" was replaced by **Section Extension**. There is no Section without audio.
 - An **Arrangement Item** points to one specific Section, never to a Section Type. See ADR 0002.

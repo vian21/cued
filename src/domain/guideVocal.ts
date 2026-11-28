@@ -10,9 +10,10 @@ export const sampleKey = (name: string): string =>
 
 export type SampleMatch = { key: string; match: 'name' | 'type' } | null;
 
-export function resolveSectionSample(name: string, type: SectionType, available: ReadonlySet<string>): SampleMatch {
+export function resolveSectionSample(name: string, type: SectionType | null, available: ReadonlySet<string>): SampleMatch {
   const byName = sampleKey(name);
-  if (available.has(byName)) return { key: byName, match: 'name' };
+  if (byName && available.has(byName)) return { key: byName, match: 'name' };
+  if (!type) return null;
   const byType = sampleKey(sectionTypeLabel(type));
   if (available.has(byType)) return { key: byType, match: 'type' };
   return null;

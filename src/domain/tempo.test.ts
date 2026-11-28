@@ -56,3 +56,11 @@ describe('tempo map', () => {
     expect(removeTempoChange(setTempoChange(map, 8, 90, 4), 8).segments).toHaveLength(1);
   });
 });
+
+describe('beatAtBar', () => {
+  it('reads back the bar numbers barBeatAt gives', async () => {
+    const { beatAtBar, barBeatAt, setTempoChange: change, constantTempo: c } = await import('./tempo');
+    const map = change(c(120), 8, 60, 3);
+    for (const beat of [0, 4, 8, 11, 14]) expect(beatAtBar(map, barBeatAt(map, beat).bar)).toBe(beat);
+  });
+});

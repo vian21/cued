@@ -1,18 +1,19 @@
 /** Undo/redo wrapper around the project reducer. */
-import { type Action, type ProjectState, emptyProject, reduce } from './project';
+import { type Action, reduce } from './project';
+import type { SetDoc } from './set';
 
 export const HISTORY_LIMIT = 200;
 
 export interface History {
-  past: readonly ProjectState[];
-  present: ProjectState;
-  future: readonly ProjectState[];
+  past: readonly SetDoc[];
+  present: SetDoc;
+  future: readonly SetDoc[];
   notice: string | null;
 }
 
 export type HistoryAction = Action | { type: 'history/undo' } | { type: 'history/redo' };
 
-export const initialHistory = (present: ProjectState = emptyProject()): History => ({
+export const initialHistory = (present: SetDoc): History => ({
   past: [],
   present,
   future: [],

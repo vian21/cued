@@ -49,6 +49,11 @@ export function sectionTypeLabel(type: SectionType): string {
   return LABELS[type];
 }
 
+/** The default name of a Section of `type`; an unmarked Section (null) has none. */
+export function defaultSectionName(type: SectionType | null): string {
+  return type ? LABELS[type] : '';
+}
+
 export function isSectionType(value: string): value is SectionType {
   return (SECTION_TYPES as readonly string[]).includes(value);
 }

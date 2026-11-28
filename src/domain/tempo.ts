@@ -9,9 +9,22 @@
 export interface TempoSegment {
   /** Beat where this segment starts. Always a bar line. The first segment starts at 0. */
   startBeat: number;
+  /** Beats per minute, counted in the segment's beat unit. */
   bpm: number;
   beatsPerBar: number;
+  /** Note value of one beat: 4 = quarter (default), 8 = eighth, 16 = sixteenth. */
+  beatUnit?: number;
 }
+
+export const BEAT_UNITS = [2, 4, 8, 16] as const;
+export const MIN_BPM = 30;
+export const MAX_BPM = 300;
+
+/** The note value of one beat (4 when not set). */
+export const beatUnitOf = (seg: TempoSegment): number => seg.beatUnit ?? 4;
+
+/** A meter as text, e.g. "6/8". */
+export const meterText = (seg: TempoSegment): string => `${seg.beatsPerBar}/${beatUnitOf(seg)}`;
 
 export interface TempoMap {
   /** Audio time (seconds) of beat 0. */
@@ -138,13 +151,62 @@ export function barBeatAt(map: TempoMap, beat: number): { bar: number; beat: num
  * Adds or replaces a tempo change at a bar line. Beats keep their positions, so
  * later bars stay at the same beat numbers while their seconds shift.
  */
-export function setTempoChange(map: TempoMap, atBeat: number, bpm: number, beatsPerBar: number): TempoMap {
+export function setTempoChange(map: TempoMap, atBeat: number, bpm: number, beatsPerBar: number, beatUnit = 4): TempoMap {
   const others = map.segments.filter((s) => s.startBeat !== atBeat);
-  const segments = [...others, { startBeat: atBeat, bpm, beatsPerBar }].sort((a, b) => a.startBeat - b.startBeat);
+  const change: TempoSegment = beatUnit === 4 ? { startBeat: atBeat, bpm, beatsPerBar } : { startBeat: atBeat, bpm, beatsPerBar, beatUnit };
+  const segments = [...others, change].sort((a, b) => a.startBeat - b.startBeat);
+  return { ...map, segments };
+}
+
+/**
+ * Moves the change at `fromBeat` to the bar line `toBeat`, keeping its tempo and
+ * meter. The first segment never moves, and a change cannot land on another one.
+ */
+export function moveTempoChange(map: TempoMap, fromBeat: number, toBeat: number): TempoMap {
+  const seg = map.segments.find((s) => s.startBeat === fromBeat);
+  if (!seg || seg === firstSegment(map) || fromBeat === toBeat || toBeat <= firstSegment(map).startBeat) return map;
+  if (map.segments.some((s) => s.startBeat === toBeat)) return map;
+  const segments = map.segments.map((s) => (s === seg ? { ...s, startBeat: toBeat } : s)).sort((a, b) => a.startBeat - b.startBeat);
   return { ...map, segments };
 }
 
 export function removeTempoChange(map: TempoMap, atBeat: number): TempoMap {
   if (atBeat === firstSegment(map).startBeat) return map;
   return { ...map, segments: map.segments.filter((s) => s.startBeat !== atBeat) };
+}
+
+/** The beat where a 1-based display bar starts (bars before 1 count back from beat 0). */
+export function beatAtBar(map: TempoMap, bar: number): number {
+  const first = firstSegment(map);
+  if (bar <= 1) return first.startBeat - (1 - bar) * first.beatsPerBar;
+  let remaining = bar - 1;
+  for (let i = 0; i < map.segments.length; i++) {
+    const seg = map.segments[i]!;
+    const next = map.segments[i + 1];
+    const bars = next ? Math.ceil((next.startBeat - seg.startBeat) / seg.beatsPerBar) : Infinity;
+    if (remaining < bars) return seg.startBeat + remaining * seg.beatsPerBar;
+    remaining -= bars;
+  }
+  /* c8 ignore next */
+  throw new Error('unreachable');
+}
+
+/** The beat `bars` bars after `start`, following meter changes. */
+export function beatAfterBars(map: TempoMap, start: number, bars: number): number {
+  let beat = start;
+  for (let i = 0; i < bars; i++) beat += segmentAt(map, beat).beatsPerBar;
+  return beat;
+}
+
+/** Bars from `start` to `end`, following meter changes; a part bar counts as a fraction. */
+export function barsBetween(map: TempoMap, start: number, end: number): number {
+  let bars = 0;
+  let beat = start;
+  while (beat < end) {
+    const length = segmentAt(map, beat).beatsPerBar;
+    if (beat + length > end) return bars + (end - beat) / length;
+    beat += length;
+    bars++;
+  }
+  return bars;
 }

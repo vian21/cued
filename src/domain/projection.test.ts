@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { emptyArrangement, insertItem, newItem, updateItem } from './arrangement';
-import { projectArrangement } from './projection';
+import { placementAt, projectArrangement, sourceBeatAt } from './projection';
 import { moveCut } from './song';
 import { beatToSec, setTempoChange, constantTempo } from './tempo';
 import { songWithSections } from './testing';
@@ -51,11 +51,12 @@ describe('arrangement projection', () => {
     // The Chorus starts one beat early (a pickup on beat 4).
     const pickup = moveCut(song, 's1', 31);
     const p = projectArrangement(pickup, { ...build('s1', 's0'), defaultCountInBars: 0 });
-    // Chorus = a 1-beat pickup + 8 full bars. Verse = 7 full bars + 3 beats.
+    // Chorus = a 1-beat pickup (padded by 3 beats of pre-roll into a full bar) + 8 bars.
+    // Verse = 7 full bars + 3 beats, so the arrangement ends with a 3/4 bar.
+    expect(p.placements[0]).toMatchObject({ kind: 'pre-roll', lengthBeats: 3 });
     expect(p.tempo.segments).toEqual([
-      { startBeat: 0, bpm: 120, beatsPerBar: 1 },
-      { startBeat: 1, bpm: 120, beatsPerBar: 4 },
-      { startBeat: 61, bpm: 120, beatsPerBar: 3 },
+      { startBeat: 0, bpm: 120, beatsPerBar: 4 },
+      { startBeat: 64, bpm: 120, beatsPerBar: 3 },
     ]);
   });
 
@@ -82,5 +83,39 @@ describe('arrangement projection', () => {
     expect(p.placements).toEqual([]);
     expect(p.totalBeats).toBe(0);
     expect(p.tempo.segments).toHaveLength(1);
+  });
+});
+
+describe('pickup at the start of the arrangement', () => {
+  // Audio starts one beat before bar 1 (a pickup): the first Section starts at beat -1.
+  const pickupSong = songWithSections([['intro', 4], ['verse', 4]], constantTempo(120, 4, 0.5));
+
+  it('plays the pickup inside the last pre-roll bar, keeping full bars', () => {
+    expect(pickupSong.startBeat).toBe(-1);
+    const p = projectArrangement(pickupSong, build('s0', 's1'));
+    expect(p.placements[0]).toMatchObject({ kind: 'pre-roll', outStartBeat: 0, lengthBeats: 3 });
+    expect(p.placements[1]).toMatchObject({ kind: 'audio', outStartBeat: 3, sourceStartBeat: -1 });
+    expect(p.tempo.segments).toEqual([{ startBeat: 0, bpm: 120, beatsPerBar: 4 }]);
+    // The Count-In runs to the Intro's first downbeat (beat 4), not to the pickup.
+    expect(p.countIns[0]).toMatchObject({ outStartBeat: 0, lengthBeats: 4 });
+  });
+
+  it('pads the pickup to a full bar when there is no Count-In', () => {
+    const p = projectArrangement(pickupSong, { ...build('s0'), defaultCountInBars: 0 });
+    expect(p.placements[0]).toMatchObject({ kind: 'pre-roll', lengthBeats: 3 });
+    expect(p.tempo.segments[0]).toEqual({ startBeat: 0, bpm: 120, beatsPerBar: 4 });
+  });
+});
+
+describe('output to source mapping', () => {
+  it('maps arranged beats back to the source audio', () => {
+    const arrangement = updateItem(build('s1', 's0'), 'i0', { extensionBars: 1 });
+    const p = projectArrangement(song, arrangement);
+    // pre-roll 0..4, Chorus 4..36 (source 32..64), extension 36..40, Verse 40..72 (source 0..32)
+    expect(sourceBeatAt(p, 2)).toBeNull();
+    expect(sourceBeatAt(p, 5)).toBe(33);
+    expect(placementAt(p, 37)?.kind).toBe('extension');
+    expect(sourceBeatAt(p, 41)).toBe(1);
+    expect(sourceBeatAt(p, 72)).toBeNull();
   });
 });

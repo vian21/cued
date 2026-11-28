@@ -1,16 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { type History, type HistoryAction, historyReducer, initialHistory } from './history';
+import { idFactory } from './project';
 import { projectArrangement } from './projection';
+import { createSet } from './set';
 import { constantTempo } from './tempo';
 
-const run = (actions: HistoryAction[], h: History = initialHistory()) => actions.reduce(historyReducer, h);
+const run = (actions: HistoryAction[], h: History = initialHistory(createSet('set', 'Sunday', idFactory('t')))) => actions.reduce(historyReducer, h);
 const doc = (h: History) => h.present.songs['song']!;
 
 describe('project reducer + history', () => {
   // The original prototype scenario: Verse, Chorus, Verse, Bridge, a repeated
   // Chorus, a Section Extension, then cut edits after arranging.
   const setup: HistoryAction[] = [
-    { type: 'song/create', songId: 'song', title: 'Demo', durationSec: 56, tempo: constantTempo(120), idSeed: 'c' },
+    { type: 'song/insert', songId: 'song', title: 'Demo', durationSec: 56, tempo: constantTempo(120), source: { kind: 'demo' }, idSeed: 'c' },
     { type: 'cut/add', songId: 'song', beat: 32, idSeed: 'a' },
     { type: 'cut/add', songId: 'song', beat: 64, idSeed: 'b' },
     { type: 'cut/add', songId: 'song', beat: 96, idSeed: 'd' },

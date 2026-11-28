@@ -1,16 +1,22 @@
 /**
- * Project state and the one reducer that changes it.
+ * Set state and the one reducer that changes it.
  *
- * The state is plain serializable data. Every edit is an Action. The reducer is
- * pure: new ids come in on the action (`idSeed`), so replaying an action always
- * gives the same result. Undo/redo wraps the reducer (see history.ts).
+ * The state is a SetDoc: plain serializable data. Every edit is an Action. The
+ * reducer is pure: new ids come in on the action (`idSeed`), so replaying an
+ * action always gives the same result. Undo/redo wraps the reducer (see
+ * history.ts).
  */
 import {
   type Arrangement,
   type ArrangementItem,
   type CountInBars,
+  type CueKind,
   type ItemId,
   type ItemPatch,
+  addCue,
+  duplicateItem,
+  moveCue,
+  removeCue,
   emptyArrangement,
   insertItem,
   moveItem,
@@ -22,63 +28,248 @@ import {
   updateItem,
 } from './arrangement';
 import type { SectionType } from './sectionTypes';
+import { type Gap, type SetDoc, type SetTempo, type SongDoc, type TrackKind, type TrackPatch, NO_GAP, clampGap, clampSetTempo, newTrack, updateTrack } from './set';
 import {
+  type AudioSource,
   type SectionId,
   type Song,
   addCut,
+  createBlankSong,
   createSong,
   getSection,
+  hasAudio,
   moveCut,
   removeCut,
   renameSection,
   setSectionType,
+  sectionEndBeat,
+  sectionIndex,
+  sectionIndexAt,
+  sectionRange,
+  rippleSectionEnd,
   setSongTempo,
+  splitSong,
+  trimSong,
 } from './song';
-import type { TempoMap } from './tempo';
+import { type TempoMap, barBeatAt, beatAfterBars, beatAtBar, beatUnitOf } from './tempo';
 
-export interface SongDoc {
-  song: Song;
-  arrangement: Arrangement;
-}
+export type { SongDoc } from './set';
 
-export interface ProjectState {
-  songs: Readonly<Record<string, SongDoc>>;
-  songOrder: readonly string[];
-}
-
-export const emptyProject = (): ProjectState => ({ songs: {}, songOrder: [] });
-
-export type Action =
-  | { type: 'song/create'; songId: string; title: string; durationSec: number; tempo: TempoMap; idSeed: string }
+export type SetAction =
+  | { type: 'set/rename'; title: string }
+  | { type: 'set/setDefaultCountIn'; bars: CountInBars }
+  | { type: 'set/setTempo'; tempo: SetTempo }
+  | { type: 'set/setKey'; key: string | null }
+  | {
+      type: 'song/insert';
+      songId: string;
+      title: string;
+      durationSec: number;
+      tempo: TempoMap;
+      source: AudioSource;
+      /** Audio Track for the recording; the first one when left out. */
+      trackId?: string;
+      /** Position in the Set; the end when left out. */
+      index?: number;
+      idSeed: string;
+    }
+  | {
+      /** A Song without a recording, `bars` long. */
+      type: 'song/create';
+      songId: string;
+      title: string;
+      bars: number;
+      tempo: TempoMap;
+      key: string | null;
+      index?: number;
+      idSeed: string;
+    }
   | { type: 'song/remove'; songId: string }
+  | { type: 'song/move'; songId: string; toIndex: number }
+  | { type: 'song/setGap'; songId: string; gap: Gap }
+  | { type: 'track/add'; kind: TrackKind; index?: number; idSeed: string }
+  | { type: 'track/remove'; trackId: string }
+  | { type: 'track/move'; trackId: string; toIndex: number }
+  | { type: 'track/update'; trackId: string; patch: TrackPatch };
+
+export type SongAction =
   | { type: 'song/rename'; songId: string; title: string }
   | { type: 'song/setTempo'; songId: string; tempo: TempoMap }
+  | { type: 'song/setKey'; songId: string; key: string | null }
+  | { type: 'song/setAudioTrack'; songId: string; trackId: string }
   | { type: 'cut/add'; songId: string; beat: number; idSeed: string }
   | { type: 'cut/move'; songId: string; sectionId: SectionId; beat: number }
   | { type: 'cut/remove'; songId: string; sectionId: SectionId }
   | { type: 'section/rename'; songId: string; sectionId: SectionId; name: string }
-  | { type: 'section/setType'; songId: string; sectionId: SectionId; sectionType: SectionType }
+  | { type: 'section/setType'; songId: string; sectionId: SectionId; sectionType: SectionType | null }
+  /**
+   * Marks `bars` bars of the unmarked Section at Song beat `beat` as a Section
+   * of `sectionType` (cutting as needed). With a recording it starts at `beat`;
+   * without one it starts where the unmarked Section does, so no empty space is
+   * left before it.
+   */
+  | { type: 'section/mark'; songId: string; beat: number; bars: number; sectionType: SectionType; idSeed: string }
+  /**
+   * Moves one edge of a Section to Song beat `beat`. An edge against an unmarked
+   * Section takes its space (and absorbs it when it reaches its far side); the
+   * end edge of a Song without a recording moves the later Sections with it.
+   */
+  | { type: 'section/resize'; songId: string; sectionId: SectionId; edge: 'start' | 'end'; beat: number; idSeed: string }
+  /** The Section settings sheet in one undo step. `bars` is left out to keep the length. */
+  | { type: 'section/edit'; songId: string; sectionId: SectionId; name: string; sectionType: SectionType; bars?: number; idSeed: string }
+  /** The Song settings sheet in one undo step. `bars` applies to a Song without a recording. */
+  | {
+      type: 'song/edit';
+      songId: string;
+      title: string;
+      key: string | null;
+      opening: { bpm: number; beatsPerBar: number; beatUnit: number };
+      bars?: number;
+      idSeed: string;
+    }
   | { type: 'item/insert'; songId: string; sectionId: SectionId; index?: number; idSeed: string }
   | { type: 'item/remove'; songId: string; itemId: ItemId }
   | { type: 'item/move'; songId: string; itemId: ItemId; toIndex: number }
+  | { type: 'item/duplicate'; songId: string; itemId: ItemId; toIndex: number; idSeed: string }
   | { type: 'item/update'; songId: string; itemId: ItemId; patch: ItemPatch }
-  | { type: 'arrangement/setDefaultCountIn'; songId: string; bars: CountInBars };
+  | { type: 'arrangement/setDefaultCountIn'; songId: string; bars: CountInBars }
+  | { type: 'arrangement/resetToSongOrder'; songId: string; idSeed: string }
+  | { type: 'cue/add'; songId: string; itemId: ItemId; cue: string; kind?: CueKind; atBeat: number; idSeed: string }
+  | { type: 'cue/move'; songId: string; cueId: string; toItemId: ItemId; atBeat: number }
+  | { type: 'cue/remove'; songId: string; cueId: string }
+  | { type: 'song/trim'; songId: string; edge: 'start' | 'end'; beat: number; idSeed: string }
+  | { type: 'song/split'; songId: string; beat: number; newSongId: string; idSeed: string };
+
+export type Action = SetAction | SongAction;
 
 export interface ReduceResult {
-  state: ProjectState;
+  state: SetDoc;
   /** A short message about side effects, such as Arrangement Items that were repaired. */
   notice: string | null;
 }
 
-export function reduce(state: ProjectState, action: Action): ReduceResult {
-  if (action.type === 'song/create') {
-    const ids = idFactory(action.idSeed);
-    const firstSectionId = ids();
-    const song = createSong({ id: action.songId, title: action.title, durationSec: action.durationSec, tempo: action.tempo, firstSectionId });
-    const arrangement = insertItem(emptyArrangement(), newItem(ids(), firstSectionId));
-    return ok({ songs: { ...state.songs, [song.id]: { song, arrangement } }, songOrder: [...state.songOrder, song.id] });
-  }
+export function reduce(state: SetDoc, action: Action): ReduceResult {
+  return isSetAction(action) ? reduceSet(state, action) : reduceSong(state, action);
+}
 
+const SET_ACTIONS = new Set<Action['type']>([
+  'set/rename',
+  'set/setDefaultCountIn',
+  'set/setTempo',
+  'set/setKey',
+  'song/insert',
+  'song/create',
+  'song/remove',
+  'song/move',
+  'song/setGap',
+  'track/add',
+  'track/remove',
+  'track/move',
+  'track/update',
+]);
+const isSetAction = (action: Action): action is SetAction => SET_ACTIONS.has(action.type);
+
+function reduceSet(state: SetDoc, action: SetAction): ReduceResult {
+  switch (action.type) {
+    case 'set/rename': {
+      const title = action.title.trim();
+      return ok(title && title !== state.title ? { ...state, title } : state);
+    }
+    case 'set/setDefaultCountIn': {
+      let changed = false;
+      const songs = mapValues(state.songs, (doc) => {
+        const arrangement = setDefaultCountIn(doc.arrangement, action.bars);
+        if (arrangement === doc.arrangement) return doc;
+        changed = true;
+        return { ...doc, arrangement };
+      });
+      return ok(changed ? { ...state, songs } : state);
+    }
+    case 'set/setTempo': {
+      const tempo = clampSetTempo(action.tempo);
+      return ok(JSON.stringify(tempo) === JSON.stringify(state.tempo) ? state : { ...state, tempo });
+    }
+    case 'set/setKey': {
+      const key = action.key?.trim() || null;
+      return ok(key === state.key ? state : { ...state, key });
+    }
+    case 'song/insert':
+    case 'song/create': {
+      if (state.songs[action.songId]) return ok(state);
+      const ids = idFactory(action.idSeed);
+      const firstSectionId = ids();
+      const song: Song =
+        action.type === 'song/create'
+          ? { ...createBlankSong({ id: action.songId, title: action.title, bars: action.bars, tempo: action.tempo, firstSectionId }), key: action.key }
+          : {
+              ...createSong({ id: action.songId, title: action.title, durationSec: action.durationSec, tempo: action.tempo, firstSectionId, source: action.source }),
+              // A recording starts in the Set's key, so a Drone set up before it carries on.
+              key: state.key,
+              ...(action.trackId ? { audioTrackId: action.trackId } : {}),
+            };
+      const arrangement = insertItem(emptyArrangement(), newItem(ids(), firstSectionId));
+      const order = [...state.order];
+      order.splice(clamp(action.index ?? order.length, 0, order.length), 0, { songId: song.id, gapBefore: NO_GAP });
+      return ok({ ...state, songs: { ...state.songs, [song.id]: { song, arrangement } }, order });
+    }
+    case 'song/remove': {
+      if (!state.songs[action.songId]) return ok(state);
+      const { [action.songId]: removed, ...songs } = state.songs;
+      return { state: { ...state, songs, order: state.order.filter((e) => e.songId !== action.songId) }, notice: `Removed ${removed!.song.title}` };
+    }
+    case 'song/move': {
+      const from = state.order.findIndex((e) => e.songId === action.songId);
+      const to = clamp(action.toIndex, 0, state.order.length - 1);
+      if (from < 0 || from === to) return ok(state);
+      const order = [...state.order];
+      const [entry] = order.splice(from, 1);
+      order.splice(to, 0, entry!);
+      return ok({ ...state, order });
+    }
+    case 'song/setGap': {
+      const gap = clampGap(action.gap);
+      let changed = false;
+      const order = state.order.map((e) => {
+        if (e.songId !== action.songId || (e.gapBefore.unit === gap.unit && e.gapBefore.value === gap.value)) return e;
+        changed = true;
+        return { ...e, gapBefore: gap };
+      });
+      return ok(changed ? { ...state, order } : state);
+    }
+    case 'track/add': {
+      const tracks = [...state.tracks];
+      tracks.splice(clamp(action.index ?? tracks.length, 0, tracks.length), 0, newTrack(idFactory(action.idSeed)(), action.kind));
+      return ok({ ...state, tracks });
+    }
+    case 'track/remove': {
+      const track = state.tracks.find((t) => t.id === action.trackId);
+      if (!track) return ok(state);
+      return { state: { ...state, tracks: state.tracks.filter((t) => t !== track) }, notice: `Deleted ${track.name}` };
+    }
+    case 'track/move': {
+      const from = state.tracks.findIndex((t) => t.id === action.trackId);
+      const to = clamp(action.toIndex, 0, state.tracks.length - 1);
+      if (from < 0 || from === to) return ok(state);
+      const tracks = [...state.tracks];
+      const [track] = tracks.splice(from, 1);
+      tracks.splice(to, 0, track!);
+      return ok({ ...state, tracks });
+    }
+    case 'track/update': {
+      let changed = false;
+      const tracks = state.tracks.map((t) => {
+        if (t.id !== action.trackId) return t;
+        const next = updateTrack(t, action.patch);
+        if (JSON.stringify(next) === JSON.stringify(t)) return t;
+        changed = true;
+        return next;
+      });
+      return ok(changed ? { ...state, tracks } : state);
+    }
+  }
+}
+
+function reduceSong(state: SetDoc, action: SongAction): ReduceResult {
   const doc = state.songs[action.songId];
   if (!doc) return ok(state);
   const put = (next: SongDoc, notice: string | null = null): ReduceResult => {
@@ -88,19 +279,24 @@ export function reduce(state: ProjectState, action: Action): ReduceResult {
   const { song, arrangement } = doc;
 
   switch (action.type) {
-    case 'song/remove': {
-      const { [action.songId]: _removed, ...songs } = state.songs;
-      return ok({ songs, songOrder: state.songOrder.filter((id) => id !== action.songId) });
-    }
     case 'song/rename':
       return put({ ...doc, song: { ...song, title: action.title.trim() || song.title } });
+
+    case 'song/setKey':
+      return put({ ...doc, song: { ...song, key: action.key?.trim() || null } });
+
+    case 'song/setAudioTrack': {
+      const track = state.tracks.find((t) => t.id === action.trackId);
+      if (track?.kind !== 'audio' || song.audioTrackId === track.id) return ok(state);
+      return put({ ...doc, song: { ...song, audioTrackId: track.id } });
+    }
 
     case 'song/setTempo': {
       const { song: next, merges } = setSongTempo(song, action.tempo);
       let arr = arrangement;
       let changed = 0;
       for (const m of merges) {
-        const r = repairAfterMerge(arr, m.keptId, m.removedId);
+        const r = repairAfterMerge(arr, { ...m, keptBeats: rangeBeats(song, m.keptId), removedBeats: rangeBeats(song, m.removedId) });
         arr = r.arrangement;
         changed += r.changed;
       }
@@ -112,7 +308,13 @@ export function reduce(state: ProjectState, action: Action): ReduceResult {
       const ids = idFactory(action.idSeed);
       const split = addCut(song, action.beat, ids());
       if (!split) return ok(state);
-      const repair = repairAfterSplit(arrangement, split.leftId, split.rightId, ids);
+      const left = sectionRange(split.song, split.leftId)!;
+      const right = sectionRange(split.song, split.rightId)!;
+      const repair = repairAfterSplit(
+        arrangement,
+        { leftId: split.leftId, rightId: split.rightId, leftBeats: left.endBeat - left.startBeat, rightBeats: right.endBeat - right.startBeat },
+        ids,
+      );
       const name = getSection(song, split.leftId)?.name ?? 'Section';
       return put({ song: split.song, arrangement: repair.arrangement }, repairNotice(`Split ${name}`, repair.changed));
     }
@@ -121,7 +323,12 @@ export function reduce(state: ProjectState, action: Action): ReduceResult {
     case 'cut/remove': {
       const merge = removeCut(song, action.sectionId);
       if (!merge) return ok(state);
-      const repair = repairAfterMerge(arrangement, merge.keptId, merge.removedId);
+      const repair = repairAfterMerge(arrangement, {
+        keptId: merge.keptId,
+        removedId: merge.removedId,
+        keptBeats: rangeBeats(song, merge.keptId),
+        removedBeats: rangeBeats(song, merge.removedId),
+      });
       const name = getSection(song, merge.keptId)?.name ?? 'Section';
       return put({ song: merge.song, arrangement: repair.arrangement }, repairNotice(`Merged into ${name}`, repair.changed));
     }
@@ -131,23 +338,192 @@ export function reduce(state: ProjectState, action: Action): ReduceResult {
     case 'section/setType':
       return put({ ...doc, song: setSectionType(song, action.sectionId, action.sectionType) });
 
+    case 'section/mark': {
+      const ids = idFactory(action.idSeed);
+      const i = sectionIndexAt(song, Math.round(action.beat));
+      if (i < 0 || song.sections[i]!.type !== null) return ok(state);
+      const at = hasAudio(song) ? Math.round(action.beat) : song.sections[i]!.startBeat;
+      const end = Math.min(sectionEndBeat(song, i), beatAtBar(song.tempo, barBeatAt(song.tempo, at).bar + Math.max(1, Math.round(action.bars))));
+      let next = state;
+      const step = (a: SongAction) => (next = reduceSong(next, a).state);
+      step({ type: 'cut/add', songId: song.id, beat: at, idSeed: ids() });
+      step({ type: 'cut/add', songId: song.id, beat: end, idSeed: ids() });
+      const marked = next.songs[song.id]!.song.sections.find((s) => s.startBeat === at) ?? next.songs[song.id]!.song.sections[i]!;
+      step({ type: 'section/setType', songId: song.id, sectionId: marked.id, sectionType: action.sectionType });
+      return { state: next, notice: null };
+    }
+
+    case 'section/resize': {
+      const i = sectionIndex(song, action.sectionId);
+      if (i < 0) return ok(state);
+      const ids = idFactory(action.idSeed);
+      const beat = Math.round(action.beat);
+      const section = song.sections[i]!;
+      const run = (a: SongAction) => reduceSong(state, a);
+      if (action.edge === 'start') {
+        const prev = song.sections[i - 1];
+        if (!prev) return run({ type: 'song/trim', songId: song.id, edge: 'start', beat, idSeed: ids() });
+        if (prev.type !== null || beat > prev.startBeat) return run({ type: 'cut/move', songId: song.id, sectionId: section.id, beat });
+        // Absorb the unmarked Section before: merge, then the merged Section takes this one's type and name.
+        let next = reduceSong(state, { type: 'cut/remove', songId: song.id, sectionId: section.id }).state;
+        next = reduceSong(next, { type: 'section/setType', songId: song.id, sectionId: prev.id, sectionType: section.type }).state;
+        next = reduceSong(next, { type: 'section/rename', songId: song.id, sectionId: prev.id, name: section.name }).state;
+        return ok(next);
+      }
+      const after = song.sections[i + 1];
+      if (!after) return run({ type: 'song/trim', songId: song.id, edge: 'end', beat, idSeed: ids() });
+      if (after.type === null) {
+        if (beat < sectionEndBeat(song, i + 1)) return run({ type: 'cut/move', songId: song.id, sectionId: after.id, beat });
+        return run({ type: 'cut/remove', songId: song.id, sectionId: after.id });
+      }
+      if (!hasAudio(song)) return put({ ...doc, song: rippleSectionEnd(song, section.id, beat) });
+      return run({ type: 'cut/move', songId: song.id, sectionId: after.id, beat });
+    }
+
+    case 'section/edit': {
+      const ids = idFactory(action.idSeed);
+      let next = state;
+      const step = (a: SongAction) => (next = reduceSong(next, a).state);
+      step({ type: 'section/setType', songId: song.id, sectionId: action.sectionId, sectionType: action.sectionType });
+      step({ type: 'section/rename', songId: song.id, sectionId: action.sectionId, name: action.name });
+      const range = sectionRange(song, action.sectionId);
+      if (range && action.bars !== undefined) {
+        const end = beatAfterBars(song.tempo, range.startBeat, Math.max(1, Math.round(action.bars)));
+        if (end !== range.endBeat) step({ type: 'section/resize', songId: song.id, sectionId: action.sectionId, edge: 'end', beat: end, idSeed: ids() });
+      }
+      return ok(next);
+    }
+
+    case 'song/edit': {
+      const ids = idFactory(action.idSeed);
+      let next = state;
+      const step = (a: SongAction) => {
+        const r = reduceSong(next, a);
+        next = r.state;
+        return r.notice;
+      };
+      step({ type: 'song/rename', songId: song.id, title: action.title });
+      step({ type: 'song/setKey', songId: song.id, key: action.key });
+      const first = song.tempo.segments[0]!;
+      const { bpm, beatsPerBar, beatUnit } = action.opening;
+      const notice =
+        first.bpm !== bpm || first.beatsPerBar !== beatsPerBar || beatUnitOf(first) !== beatUnit
+          ? step({ type: 'song/setTempo', songId: song.id, tempo: { ...song.tempo, segments: [{ startBeat: first.startBeat, bpm, beatsPerBar, ...(beatUnit === 4 ? {} : { beatUnit }) }, ...song.tempo.segments.slice(1)] } })
+          : null;
+      if (action.bars !== undefined && !hasAudio(song)) {
+        const s = next.songs[song.id]!.song;
+        const end = beatAtBar(s.tempo, barBeatAt(s.tempo, s.startBeat).bar + Math.max(1, Math.round(action.bars)));
+        if (end !== s.endBeat) step({ type: 'song/trim', songId: song.id, edge: 'end', beat: end, idSeed: ids() });
+      }
+      return { state: next, notice };
+    }
+
     case 'item/insert': {
       if (!getSection(song, action.sectionId)) return ok(state);
       const item: ArrangementItem = newItem(idFactory(action.idSeed)(), action.sectionId);
       return put({ ...doc, arrangement: insertItem(arrangement, item, action.index) });
     }
-    case 'item/remove':
-      return put({ ...doc, arrangement: removeItem(arrangement, action.itemId) });
+    case 'item/remove': {
+      const item = arrangement.items.find((i) => i.id === action.itemId);
+      if (!item) return ok(state);
+      if (arrangement.items.length > 1) return put({ ...doc, arrangement: removeItem(arrangement, action.itemId) });
+      // A Song keeps at least one item, or it would vanish from the Set: deleting its only
+      // Section unmarks it instead, playing it once as is.
+      const section = getSection(song, item.sectionId);
+      if (!section?.type) return ok(state);
+      return put({
+        song: setSectionType(song, section.id, null),
+        arrangement: updateItem(arrangement, item.id, { repeats: 1, extensionBars: 0, countInBars: null }),
+      });
+    }
     case 'item/move':
       return put({ ...doc, arrangement: moveItem(arrangement, action.itemId, action.toIndex) });
+    case 'item/duplicate':
+      return put({ ...doc, arrangement: duplicateItem(arrangement, action.itemId, idFactory(action.idSeed)(), action.toIndex) });
     case 'item/update':
       return put({ ...doc, arrangement: updateItem(arrangement, action.itemId, action.patch) });
     case 'arrangement/setDefaultCountIn':
       return put({ ...doc, arrangement: setDefaultCountIn(arrangement, action.bars) });
+
+    case 'arrangement/resetToSongOrder': {
+      const ids = idFactory(action.idSeed);
+      const items = song.sections.map((s) => newItem(ids(), s.id));
+      return put({ ...doc, arrangement: { ...arrangement, items } }, 'Arrangement reset to Song order');
+    }
+
+    case 'cue/add':
+      return put({
+        ...doc,
+        arrangement: addCue(arrangement, action.itemId, { id: idFactory(action.idSeed)(), cue: action.cue, ...(action.kind && action.kind !== 'cue' ? { kind: action.kind } : {}), atBeat: Math.max(0, action.atBeat) }),
+      });
+    case 'cue/move':
+      return put({ ...doc, arrangement: moveCue(arrangement, action.cueId, action.toItemId, action.atBeat) });
+    case 'cue/remove':
+      return put({ ...doc, arrangement: removeCue(arrangement, action.cueId) });
+
+    case 'song/trim': {
+      const trimmed = trimSong(song, action.edge, action.beat);
+      if (!trimmed) return ok(state);
+      const removed = new Set(trimmed.removed);
+      const kept = { ...arrangement, items: arrangement.items.filter((i) => !removed.has(i.sectionId)) };
+      const dropped = arrangement.items.length - kept.items.length;
+      const notice = `Song ${action.edge} moved${dropped ? ` · ${plural(dropped, 'arrangement item')} removed` : ''}`;
+      return put({ song: trimmed.song, arrangement: withItems(trimmed.song, kept, idFactory(action.idSeed)) }, notice);
+    }
+
+    case 'song/split': {
+      if (state.songs[action.newSongId]) return ok(state);
+      const ids = idFactory(action.idSeed);
+      const beat = Math.round(action.beat);
+      let current: SongDoc = doc;
+      // The new Song starts at a Cut Marker, so cut there first if needed.
+      if (!song.sections.some((s) => s.startBeat === beat)) {
+        const split = addCut(song, beat, ids());
+        if (!split) return ok(state);
+        const left = sectionRange(split.song, split.leftId)!;
+        const right = sectionRange(split.song, split.rightId)!;
+        const repair = repairAfterSplit(
+          arrangement,
+          { leftId: split.leftId, rightId: split.rightId, leftBeats: left.endBeat - left.startBeat, rightBeats: right.endBeat - right.startBeat },
+          ids,
+        );
+        current = { song: split.song, arrangement: repair.arrangement };
+      }
+      const parts = splitSong(current.song, beat, action.newSongId, `${song.title} (2)`);
+      if (!parts) return ok(state);
+      const rightIds = new Set(parts.right.sections.map((s) => s.id));
+      const leftArr = { ...current.arrangement, items: current.arrangement.items.filter((i) => !rightIds.has(i.sectionId)) };
+      const rightArr = { ...current.arrangement, items: current.arrangement.items.filter((i) => rightIds.has(i.sectionId)) };
+      const order = [...state.order];
+      order.splice(order.findIndex((e) => e.songId === song.id) + 1, 0, { songId: action.newSongId, gapBefore: NO_GAP });
+      return {
+        state: {
+          ...state,
+          songs: {
+            ...state.songs,
+            [song.id]: { song: parts.left, arrangement: withItems(parts.left, leftArr, ids) },
+            [action.newSongId]: { song: parts.right, arrangement: withItems(parts.right, rightArr, ids) },
+          },
+          order,
+        },
+        notice: `Split ${song.title} into two Songs`,
+      };
+    }
   }
 }
 
-function ok(state: ProjectState): ReduceResult {
+/** A Song with no Arrangement Items would vanish from the timeline, so it gets its Sections in order. */
+function withItems(song: Song, arrangement: Arrangement, makeId: () => string): Arrangement {
+  if (arrangement.items.length > 0) return arrangement;
+  return { ...arrangement, items: song.sections.map((s) => newItem(makeId(), s.id)) };
+}
+
+function rangeBeats(song: Song, sectionId: SectionId): number {
+  const r = sectionRange(song, sectionId);
+  return r ? r.endBeat - r.startBeat : 0;
+}
+
+function ok(state: SetDoc): ReduceResult {
   return { state, notice: null };
 }
 
@@ -157,6 +533,12 @@ function repairNotice(prefix: string, changed: number): string {
 
 function plural(n: number, word: string): string {
   return `${n} ${word}${n === 1 ? '' : 's'}`;
+}
+
+const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
+
+function mapValues<T>(record: Readonly<Record<string, T>>, fn: (value: T) => T): Record<string, T> {
+  return Object.fromEntries(Object.entries(record).map(([k, v]) => [k, fn(v)]));
 }
 
 /** Ids derived from a seed, in order: `${seed}.0`, `${seed}.1`, ... */

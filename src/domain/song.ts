@@ -8,32 +8,53 @@
  * boundary sits on a whole beat: bars by default, beats when snapping is
  * overridden (for pickups).
  */
-import { type SectionType, sectionTypeLabel } from './sectionTypes';
-import { type TempoMap, beatToSec, secToBeat } from './tempo';
+import { type SectionType, defaultSectionName } from './sectionTypes';
+import { type TempoMap, type TempoSegment, beatToSec, beatUnitOf, secToBeat, segmentAt } from './tempo';
 
 export type SectionId = string;
 
+/**
+ * A stretch of a Song. `type` null means unmarked: part of the Song nobody has
+ * named yet. A new Song is one unmarked Section; the user marks Sections in it
+ * (Intro, Verse, ...). Unmarked Sections have no marker and no Count-In.
+ */
 export interface Section {
   id: SectionId;
   startBeat: number;
-  type: SectionType;
+  type: SectionType | null;
   name: string;
 }
+
+export const isMarked = (section: Section): boolean => section.type !== null;
+
+/** Where a Song's recording comes from, so a saved Set can load it again. `none`: a Song arranged without a recording. */
+export type AudioSource = { kind: 'file'; fileName: string } | { kind: 'demo' } | { kind: 'none' };
 
 export interface Song {
   id: string;
   title: string;
-  /** Length of the source audio in seconds. */
+  source: AudioSource;
+  /** Key of the recording in the audio store; null for a Song without one. Songs split from one recording share it. */
+  audioId: string | null;
+  /** The Audio Track the recording plays on. Missing (or deleted): the first Audio Track. */
+  audioTrackId?: string;
+  /** Length of the source audio in seconds. A Song without a recording ends where its end boundary is. */
   durationSec: number;
   tempo: TempoMap;
-  /** Fixed Song start boundary (whole beat, may be negative when audio starts before bar 1). */
+  /** Musical key, e.g. "G" or "Bm". null until detected or entered. */
+  key: string | null;
+  /** Song start boundary (whole beat, may be negative when audio starts before bar 1). */
   startBeat: number;
-  /** Fixed Song end boundary (whole beat). */
+  /** Song end boundary (whole beat). */
   endBeat: number;
   sections: readonly Section[];
 }
 
 export const MIN_SECTION_BEATS = 1;
+/** Longest Song without a recording: 999 bars of 16. */
+export const MAX_SONG_BEATS = 999 * 16;
+
+export const hasAudio = (song: Song): song is Song & { audioId: string } => song.audioId !== null;
 
 export function songBounds(tempo: TempoMap, durationSec: number): { startBeat: number; endBeat: number } {
   const startBeat = Math.floor(secToBeat(tempo, 0) + 1e-6);
@@ -47,16 +68,40 @@ export function createSong(params: {
   durationSec: number;
   tempo: TempoMap;
   firstSectionId: SectionId;
+  source?: AudioSource;
+  audioId?: string;
 }): Song {
   const { startBeat, endBeat } = songBounds(params.tempo, params.durationSec);
   return {
     id: params.id,
     title: params.title,
+    source: params.source ?? { kind: 'file', fileName: params.title },
+    audioId: params.source?.kind === 'none' ? null : (params.audioId ?? params.id),
     durationSec: params.durationSec,
     tempo: params.tempo,
+    key: null,
     startBeat,
     endBeat,
-    sections: [{ id: params.firstSectionId, startBeat, type: 'intro', name: sectionTypeLabel('intro') }],
+    sections: [{ id: params.firstSectionId, startBeat, type: null, name: '' }],
+  };
+}
+
+/** A Song without a recording: `bars` bars of the tempo's first meter from bar 1, unmarked. */
+export function createBlankSong(params: { id: string; title: string; bars: number; tempo: TempoMap; firstSectionId: SectionId }): Song {
+  const beatsPerBar = params.tempo.segments[0]?.beatsPerBar ?? 4;
+  const endBeat = Math.min(MAX_SONG_BEATS, Math.max(1, Math.round(params.bars)) * beatsPerBar);
+  const tempo = { ...params.tempo, originSec: 0 };
+  return {
+    id: params.id,
+    title: params.title,
+    source: { kind: 'none' },
+    audioId: null,
+    durationSec: beatToSec(tempo, endBeat),
+    tempo,
+    key: null,
+    startBeat: 0,
+    endBeat,
+    sections: [{ id: params.firstSectionId, startBeat: 0, type: null, name: '' }],
   };
 }
 
@@ -141,15 +186,15 @@ export function removeCut(song: Song, sectionId: SectionId): MergeResult | null 
 
 export function renameSection(song: Song, sectionId: SectionId, name: string): Song {
   const trimmed = name.trim();
-  return updateSection(song, sectionId, (s) => ({ ...s, name: trimmed || sectionTypeLabel(s.type) }));
+  return updateSection(song, sectionId, (s) => ({ ...s, name: trimmed || defaultSectionName(s.type) }));
 }
 
-/** Changes the Section Type. A name that still matches the old type's default follows the new type. */
-export function setSectionType(song: Song, sectionId: SectionId, type: SectionType): Song {
+/** Changes the Section Type (null unmarks it). A name that still matches the old type's default follows the new type. */
+export function setSectionType(song: Song, sectionId: SectionId, type: SectionType | null): Song {
   return updateSection(song, sectionId, (s) => ({
     ...s,
     type,
-    name: s.name === sectionTypeLabel(s.type) ? sectionTypeLabel(type) : s.name,
+    name: s.name === defaultSectionName(s.type) || type === null ? defaultSectionName(type) : s.name,
   }));
 }
 
@@ -160,11 +205,18 @@ export function setSectionType(song: Song, sectionId: SectionId, type: SectionTy
  * previous one and reported in `merges`, so the Arrangement can be repaired.
  */
 export function setSongTempo(song: Song, tempo: TempoMap): { song: Song; merges: Array<{ keptId: SectionId; removedId: SectionId }> } {
-  const { startBeat, endBeat } = songBounds(tempo, song.durationSec);
+  // Without a recording there is no audio to stay with: Sections keep their bars.
+  if (!hasAudio(song)) return { song: { ...song, tempo: { ...tempo, originSec: 0 }, durationSec: beatToSec(tempo, song.endBeat) }, merges: [] };
+  // Song boundaries keep their audio position too. Untrimmed ones follow the recording's ends.
+  const oldAudio = songBounds(song.tempo, song.durationSec);
+  const audio = songBounds(tempo, song.durationSec);
+  const remap = (beat: number) => Math.round(secToBeat(tempo, beatToSec(song.tempo, beat)));
+  const startBeat = song.startBeat <= oldAudio.startBeat ? audio.startBeat : Math.max(audio.startBeat, remap(song.startBeat));
+  const endBeat = song.endBeat >= oldAudio.endBeat ? audio.endBeat : Math.min(audio.endBeat, Math.max(startBeat + MIN_SECTION_BEATS, remap(song.endBeat)));
   const remapped: Section[] = [];
   const merges: Array<{ keptId: SectionId; removedId: SectionId }> = [];
   for (const [i, s] of song.sections.entries()) {
-    const beat = i === 0 ? startBeat : Math.round(secToBeat(tempo, beatToSec(song.tempo, s.startBeat)));
+    const beat = i === 0 ? startBeat : remap(s.startBeat);
     const prev = remapped[remapped.length - 1];
     if (prev && (beat - prev.startBeat < MIN_SECTION_BEATS || endBeat - beat < MIN_SECTION_BEATS)) {
       merges.push({ keptId: prev.id, removedId: s.id });
@@ -173,6 +225,87 @@ export function setSongTempo(song: Song, tempo: TempoMap): { song: Song; merges:
     remapped.push({ ...s, startBeat: beat });
   }
   return { song: { ...song, tempo, startBeat, endBeat, sections: remapped }, merges };
+}
+
+/** The whole-beat range Song boundaries must stay inside: the recording, or bar 1 to MAX_SONG_BEATS without one. */
+export function audioBounds(song: Song): { startBeat: number; endBeat: number } {
+  return hasAudio(song) ? songBounds(song.tempo, song.durationSec) : { startBeat: 0, endBeat: MAX_SONG_BEATS };
+}
+
+/**
+ * Moves the Song start or end boundary to a whole beat inside the recording.
+ * Sections left outside are dropped and reported, so the Arrangement can drop
+ * their items. The first Section stretches or shrinks to the new start.
+ */
+export function trimSong(song: Song, edge: 'start' | 'end', beat: number): { song: Song; removed: SectionId[] } | null {
+  const audio = audioBounds(song);
+  const b = Math.round(beat);
+  if (edge === 'start') {
+    const start = Math.max(audio.startBeat, Math.min(b, song.endBeat - MIN_SECTION_BEATS));
+    if (start === song.startBeat) return null;
+    const keepFrom = Math.max(0, sectionIndexAtOrBefore(song, start));
+    const removed = song.sections.slice(0, keepFrom).map((s) => s.id);
+    const sections = song.sections.slice(keepFrom).map((s, i) => (i === 0 ? { ...s, startBeat: start } : s));
+    return { song: { ...song, startBeat: start, sections }, removed };
+  }
+  const end = Math.min(audio.endBeat, Math.max(b, song.startBeat + MIN_SECTION_BEATS));
+  if (end === song.endBeat) return null;
+  const sections = song.sections.filter((s, i) => i === 0 || end - s.startBeat >= MIN_SECTION_BEATS);
+  const removed = song.sections.filter((s) => !sections.includes(s)).map((s) => s.id);
+  const durationSec = hasAudio(song) ? song.durationSec : beatToSec(song.tempo, end);
+  return { song: { ...song, endBeat: end, durationSec, sections }, removed };
+}
+
+/**
+ * Splits a Song in two at a Cut Marker: the Sections from `atBeat` on become a
+ * new Song over the same recording. Returns null unless a Section starts there.
+ */
+export function splitSong(song: Song, atBeat: number, newSongId: string, title: string): { left: Song; right: Song } | null {
+  const i = song.sections.findIndex((s) => s.startBeat === atBeat);
+  if (i <= 0) return null;
+  return {
+    left: { ...song, endBeat: atBeat, sections: song.sections.slice(0, i) },
+    right: { ...song, id: newSongId, title, startBeat: atBeat, sections: song.sections.slice(i) },
+  };
+}
+
+/**
+ * Moves the end of a Section in a Song without a recording, pushing (or
+ * pulling) every later Section, tempo change, and the Song end by the same
+ * amount, the way resizing a Logic arrangement marker moves the ones after it.
+ * Later Sections keep their length and tempo. Returns the Song unchanged if it
+ * has a recording.
+ */
+export function rippleSectionEnd(song: Song, sectionId: SectionId, beat: number): Song {
+  const i = sectionIndex(song, sectionId);
+  if (i < 0 || hasAudio(song)) return song;
+  const start = song.sections[i]!.startBeat;
+  const oldEnd = sectionEndBeat(song, i);
+  const end = Math.min(Math.max(start + MIN_SECTION_BEATS, Math.round(beat)), oldEnd + MAX_SONG_BEATS - song.endBeat);
+  const delta = end - oldEnd;
+  if (delta === 0) return song;
+  // Pin the tempo in effect after the edge, drop changes inside a removed stretch, then shift the rest.
+  const atEdge: TempoSegment = { ...segmentAt(song.tempo, oldEnd), startBeat: oldEnd };
+  const shifted = [...song.tempo.segments.filter((s) => s.startBeat !== oldEnd), atEdge]
+    .filter((s) => s.startBeat < Math.min(end, oldEnd) || s.startBeat >= oldEnd || s === song.tempo.segments[0])
+    .map((s) => (s.startBeat >= oldEnd ? { ...s, startBeat: s.startBeat + delta } : s))
+    .sort((a, b) => a.startBeat - b.startBeat);
+  const segments = shifted.filter((s, k) => {
+    const prev = shifted[k - 1];
+    return !prev || prev.bpm !== s.bpm || prev.beatsPerBar !== s.beatsPerBar || beatUnitOf(prev) !== beatUnitOf(s);
+  });
+  const tempo = { ...song.tempo, segments };
+  const endBeat = song.endBeat + delta;
+  const sections = song.sections.map((s, j) => (j > i ? { ...s, startBeat: s.startBeat + delta } : s));
+  return { ...song, tempo, endBeat, durationSec: beatToSec(tempo, endBeat), sections };
+}
+
+function sectionIndexAtOrBefore(song: Song, beat: number): number {
+  let found = -1;
+  song.sections.forEach((s, i) => {
+    if (s.startBeat <= beat) found = i;
+  });
+  return found;
 }
 
 function updateSection(song: Song, sectionId: SectionId, fn: (s: Section) => Section): Song {
