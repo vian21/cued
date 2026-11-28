@@ -110,8 +110,11 @@ function Sheet({ spec, onClose }: { spec: PromptSpec; onClose: (values: Values |
           </ul>
         )}
         <div className="sheet-fields">
-          {spec.fields.map((f, i) => (
-            <label key={f.key} className="sheet-row">
+          {spec.fields.map((f, i) => {
+            // A label activates its first control when clicked; a row of beat dots must not.
+            const Row = f.kind === 'accents' ? 'div' : 'label';
+            return (
+            <Row key={f.key} className="sheet-row">
               <span>{f.label}</span>
               {f.kind === 'computed' ? (
                 <output className="sheet-computed">{f.compute(values)}</output>
@@ -160,8 +163,9 @@ function Sheet({ spec, onClose }: { spec: PromptSpec; onClose: (values: Values |
                   {f.kind === 'number' && f.suffix && <span className="muted">{f.suffix}</span>}
                 </span>
               )}
-            </label>
-          ))}
+            </Row>
+            );
+          })}
         </div>
         {error && <p className="error">{error}</p>}
         <div className="sheet-actions">
