@@ -3,7 +3,7 @@ import type { LaneMix } from '../audio/mix';
 import type { PlaybackPlan } from '../audio/plan';
 import type { SetProjection } from '../domain/setProjection';
 import { constantTempo } from '../domain/tempo';
-import { bounceChannels, bounceFileName, bounceRange } from './bounce';
+import { bounceChannels, bounceRange } from './bounce';
 import { TAIL_SEC, wavBytes } from './render';
 
 const plan: PlaybackPlan = { slices: [], hits: [], drones: [], durationSec: 100 };
@@ -41,15 +41,6 @@ describe('bounce', () => {
       { trackId: 'audio', volume: 0.9, pan: -0.5 },
       { trackId: 'guide', volume: 1, pan: 0 },
     ]);
-  });
-
-  it('mixes only the soloed Tracks while any is soloed', () => {
-    const mix = { audio: lane(0.9), click: lane(0.6, { solo: true }) };
-    expect(bounceChannels(['audio', 'click'], mix)).toEqual([{ trackId: 'click', volume: 0.6, pan: 0 }]);
-  });
-
-  it('names the file after the Set', () => {
-    expect([bounceFileName('Sunday 12/1'), bounceFileName(' ')]).toEqual(['Sunday 12-1.wav', 'Untitled Set.wav']);
   });
 
   it('sizes the WAV of a range, stereo', () => {

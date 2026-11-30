@@ -45,7 +45,7 @@ const BY_TYPE: Record<SectionType, keyof typeof PALETTE> = {
 };
 
 /** Unmarked Sections are neutral. */
-export const UNMARKED_COLOR = '#5d6670';
+const UNMARKED_COLOR = '#5d6670';
 
 export function sectionColor(type: SectionType | null): string {
   return type ? PALETTE[BY_TYPE[type]] : UNMARKED_COLOR;

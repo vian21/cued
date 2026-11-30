@@ -3,7 +3,7 @@
  * message is the English text, for logs; the UI shows `code` in the user's
  * language (src/i18n/text.ts). Other errors (from the browser) show their own message.
  */
-export type ErrorCode = 'notCued' | 'newerVersion' | 'damaged' | 'cannotDecode' | 'tooLongForWav' | 'storageOpen' | 'storageFailed' | 'storageAborted';
+type ErrorCode = 'notCued' | 'newerVersion' | 'damaged' | 'cannotDecode' | 'tooLongForWav' | 'storageOpen' | 'storageFailed' | 'storageAborted';
 
 export class CuedError extends Error {
   constructor(

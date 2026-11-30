@@ -7,7 +7,7 @@ import type { PlaybackPlan } from '../audio/plan';
 import { type RenderChannel, type RenderOptions, type RenderRange, TAIL_SEC, assertFitsWav, loadVoices, renderWav } from './render';
 import { type ZipInput, buildZip } from './zip';
 
-export interface StemTrack extends RenderChannel {
+interface StemTrack extends RenderChannel {
   /** The stem's name inside the zip (fileNames.ts). */
   fileName: string;
 }

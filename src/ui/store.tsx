@@ -8,7 +8,7 @@ import { type History, type HistoryAction, historyReducer, initialHistory } from
 import type { SetDoc } from '../domain/set';
 import { saveSet } from '../storage/db';
 
-export type SaveStatus = 'saved' | 'saving' | 'failed';
+type SaveStatus = 'saved' | 'saving' | 'failed';
 
 interface ProjectContextValue {
   history: History;

@@ -21,7 +21,7 @@ import { newId } from '../store';
 import { commands } from './commands';
 import { type MenuEntry, useContextMenu } from './Menu';
 import { itemMenu, keyEntries, songMenu, timelineMenu } from './menus';
-import { capturePointer } from './pointer';
+import { capturePointer, dragPointer } from './pointer';
 import { KEY_MIME } from './SongRow';
 import { TRACK_COLORS } from './TrackHeader';
 import { trackRowStyle } from './view';
@@ -196,16 +196,13 @@ function dragToAudioTrack(e: React.PointerEvent<HTMLElement>, fromTrackId: strin
     lift(lane ? lane.getBoundingClientRect().top - home.top : ev.clientY - startY);
   };
   const up = () => {
-    window.removeEventListener('pointermove', move);
-    window.removeEventListener('pointerup', up);
     document.body.classList.remove('is-moving-region');
     lift(null);
     const trackId = target?.dataset['trackId'];
     setTarget(null);
     if (moving && trackId) onDrop(trackId);
   };
-  window.addEventListener('pointermove', move);
-  window.addEventListener('pointerup', up);
+  dragPointer(move, up);
 }
 
 function RegionWave({ songId, sourceStartBeat, lengthBeats, width }: { songId: string; sourceStartBeat: number; lengthBeats: number; width: number }) {

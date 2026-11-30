@@ -19,7 +19,7 @@ interface MenuProps {
   onClose: () => void;
 }
 
-export function Menu({ entries, x, y, onClose }: MenuProps) {
+function Menu({ entries, x, y, onClose }: MenuProps) {
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState({ x, y });
   const [openSub, setOpenSub] = useState<number | null>(null);

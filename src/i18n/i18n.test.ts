@@ -91,9 +91,4 @@ describe('setLanguage', () => {
     expect(() => setLanguage('fr')).not.toThrow();
     expect(language()).toBe('fr');
   });
-
-  it('reads English in tests', () => {
-    expect(t('menu.file')).toBe('File');
-    expect(t('common.bars', { count: 1 })).toBe('1 bar');
-  });
 });

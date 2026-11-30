@@ -154,7 +154,7 @@ interface Token {
 }
 
 /** The tokens of a shorthand string. Throws on a character that is not part of it. */
-export function parseTokens(mts: string): Token[] {
+function parseTokens(mts: string): Token[] {
   const tokens: Token[] = [];
   for (let charIdx = 0; charIdx < mts.length; charIdx++) {
     const ch = mts[charIdx]!;

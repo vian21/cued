@@ -12,8 +12,8 @@
  */
 import { type SetDoc, songsInOrder } from '../domain/set';
 
-export const STEM_NAME_TOKENS = ['Number', 'Track', 'Set', 'Tempo', 'Key', 'Date', 'Time'] as const;
-export type StemNameToken = (typeof STEM_NAME_TOKENS)[number];
+const STEM_NAME_TOKENS = ['Number', 'Track', 'Set', 'Tempo', 'Key', 'Date', 'Time'] as const;
+type StemNameToken = (typeof STEM_NAME_TOKENS)[number];
 
 export const DEFAULT_STEM_PATTERN = '{Set} - {Tempo} - {Key} - {Number} {Track}';
 
@@ -29,7 +29,7 @@ export const STEM_NAME_PRESETS = [
 export type SetNameValues = Record<Exclude<StemNameToken, 'Number' | 'Track'>, string>;
 
 /** A Track to name: its position in the Set's Track list (1 for the first) and its name. */
-export interface NamedTrack {
+interface NamedTrack {
   number: number;
   name: string;
 }

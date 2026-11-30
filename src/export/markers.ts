@@ -7,7 +7,7 @@ import type { SetDoc } from '../domain/set';
 import type { SetProjection } from '../domain/setProjection';
 import { getSection } from '../domain/song';
 
-export interface ExportMarker {
+interface ExportMarker {
   beat: number;
   name: string;
 }

@@ -43,8 +43,8 @@ export interface AlsStem {
   pan: number;
 }
 
-export const MIN_LIVE_BPM = 20;
-export const MAX_LIVE_BPM = 999;
+const MIN_LIVE_BPM = 20;
+const MAX_LIVE_BPM = 999;
 const DENOMINATORS = [1, 2, 4, 8, 16] as const;
 /** Live's lowest fader level (-70 dB) and highest (+6 dB). */
 const MIN_VOLUME = 0.0003162277571;
@@ -55,7 +55,7 @@ const SCENES = 8;
 const COLORS: Record<TrackKind, number> = { audio: 9, metronome: 1, guide: 11, drone: 5 };
 
 /** A tempo segment on Live's clock. */
-export interface LiveSegment {
+interface LiveSegment {
   /** Output beat (counted in the segment's beat unit) where it starts. */
   beat: number;
   /** Live beat (quarter note) where it starts. */

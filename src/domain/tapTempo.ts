@@ -2,11 +2,11 @@
  * Tap tempo: the tempo from the times of the last taps (ms), like Logic's and
  * the Quad Cortex's. A pause longer than TAP_RESET_MS starts a new run.
  */
-export const TAP_RESET_MS = 2000;
+const TAP_RESET_MS = 2000;
 /** Taps averaged: the last few, so the tempo can still follow a change. */
 export const TAP_WINDOW = 8;
 /** Taps needed before a tempo is set; two intervals keep one stray tap from jumping the tempo. */
-export const TAPS_TO_SET = 3;
+const TAPS_TO_SET = 3;
 
 /** The taps of the current run after a tap at `now`. */
 export function addTap(taps: readonly number[], now: number): number[] {

@@ -6,7 +6,9 @@
  * so timing is sample-accurate. With Cycle on, the next pass is scheduled about
  * a second before the current one ends, so the loop is seamless.
  */
+// fallow-ignore-file unused-class-member -- useTransport calls the members through a useRef, which fallow does not follow.
 import { audioContext } from './context';
+import { loadSample, loadedSample } from './samples';
 import { type LaneMix, audibleVolume, panOf } from './mix';
 import type { PlanHit, PlaybackPlan } from './plan';
 import { FADE, type Voice, type VoiceSource, planVoices, scheduleVoice } from './voices';
@@ -24,8 +26,6 @@ export class PreviewEngine {
   private readonly channels = new Map<string, { gain: GainNode; pan: StereoPannerNode }>();
   private mix: Readonly<Record<string, LaneMix>> = {};
   private audio: ReadonlyMap<string, AudioBuffer> = new Map();
-  private readonly samples = new Map<string, Promise<AudioBuffer | null>>();
-  private readonly decoded = new Map<string, AudioBuffer>();
   private voices: Voice[] = [];
   private nodes: AudioScheduledSourceNode[] = [];
   private plan: PlaybackPlan = { slices: [], hits: [], drones: [], durationSec: 0 };
@@ -66,7 +66,7 @@ export class PreviewEngine {
 
   setPlan(plan: PlaybackPlan): void {
     this.plan = plan;
-    for (const url of new Set([...plan.hits.map((h) => h.url), ...plan.drones.map((d) => d.url)])) void this.load(url);
+    for (const url of new Set([...plan.hits.map((h) => h.url), ...plan.drones.map((d) => d.url)])) void loadSample(url);
     if (this.running) void this.play(this.position);
   }
 
@@ -115,7 +115,7 @@ export class PreviewEngine {
     const gen = ++this.generation;
     this.silence();
     await this.ctx.resume();
-    await Promise.all([...new Set([...this.plan.hits.map((h) => h.url), ...this.plan.drones.map((d) => d.url), ...countIn.map((h) => h.url)])].map((u) => this.load(u)));
+    await Promise.all([...new Set([...this.plan.hits.map((h) => h.url), ...this.plan.drones.map((d) => d.url), ...countIn.map((h) => h.url)])].map(loadSample));
     if (gen !== this.generation) return; // a newer play/stop happened while loading
 
     let from = Math.max(0, fromSec);
@@ -176,21 +176,9 @@ export class PreviewEngine {
   }
 
   private bufferOf(source: VoiceSource): AudioBuffer | undefined {
-    return source.kind === 'recording' ? this.audio.get(source.audioId) : this.decoded.get(source.url);
+    return source.kind === 'recording' ? this.audio.get(source.audioId) : loadedSample(source.url);
   }
 
-  private load(url: string): Promise<AudioBuffer | null> {
-    let pending = this.samples.get(url);
-    if (!pending) {
-      pending = fetch(url)
-        .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(r.statusText))))
-        .then((bytes) => this.ctx.decodeAudioData(bytes))
-        .then((buffer) => (this.decoded.set(url, buffer), buffer))
-        .catch(() => null);
-      this.samples.set(url, pending);
-    }
-    return pending;
-  }
 
   private silence(): void {
     if (this.timer) clearInterval(this.timer);

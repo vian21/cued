@@ -23,7 +23,7 @@ export interface Gap {
   value: number;
 }
 
-export interface SetEntry {
+interface SetEntry {
   songId: string;
   /** Ignored for the first Song. */
   gapBefore: Gap;
@@ -78,7 +78,7 @@ export const DEFAULT_SET_TEMPO: SetTempo = { bpm: 120, beatsPerBar: 4 };
 export const MAX_GAP_BARS = 32;
 export const MAX_GAP_SEC = 120;
 
-export const TRACK_LABELS: Record<TrackKind, string> = {
+const TRACK_LABELS: Record<TrackKind, string> = {
   audio: 'Audio',
   metronome: 'Click',
   guide: 'Guide Vocal',
@@ -133,11 +133,6 @@ export function clampGap(gap: Gap): Gap {
   const max = gap.unit === 'bars' ? MAX_GAP_BARS : MAX_GAP_SEC;
   const value = Math.min(max, Math.max(0, gap.unit === 'bars' ? Math.round(gap.value) : Math.round(gap.value * 10) / 10));
   return { unit: gap.unit, value };
-}
-
-export function gapText(gap: Gap): string {
-  if (gap.value === 0) return 'No gap';
-  return gap.unit === 'bars' ? `${gap.value} bar${gap.value === 1 ? '' : 's'}` : `${gap.value} s`;
 }
 
 /** Songs in Set order. */

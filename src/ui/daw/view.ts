@@ -6,8 +6,8 @@
 import type { LaneMix } from '../../audio/mix';
 import type { Track, TrackKind } from '../../domain/set';
 
-export type Tool = 'pointer' | 'scissors';
-export type Snap = 'bar' | 'beat';
+type Tool = 'pointer' | 'scissors';
+type Snap = 'bar' | 'beat';
 export type PanelTab = 'arrangement' | 'browser';
 export type Selection =
   | { kind: 'item'; id: string; songId: string }
@@ -52,10 +52,10 @@ export interface ViewState {
 }
 
 export const COUNT_IN_LENGTHS = [1, 2, 4] as const;
-export type CountInLength = (typeof COUNT_IN_LENGTHS)[number];
+type CountInLength = (typeof COUNT_IN_LENGTHS)[number];
 
 export const HEADER_WIDTH = { min: 190, max: 560 } as const;
-export const TRACK_HEIGHT = { min: 34, max: 260 } as const;
+const TRACK_HEIGHT = { min: 34, max: 260 } as const;
 
 /** Inline height for a Track's header and lane, when it was resized. */
 export function trackRowStyle(view: ViewState, track: Track): { height: number } | undefined {
@@ -95,7 +95,7 @@ export const initialView: ViewState = {
 };
 
 /** View fields saved with the Set. */
-export const SAVED_VIEW_KEYS = [
+const SAVED_VIEW_KEYS = [
   'snap',
   'pxPerBeat',
   'catchPlayhead',

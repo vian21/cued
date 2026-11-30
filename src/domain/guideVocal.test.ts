@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import manifest from '../../public/samples/manifest.json';
 import { resolveSectionSample, sampleKey } from './guideVocal';
-import { SECTION_TYPES, sectionTypeLabel } from './sectionTypes';
+import { SECTION_TYPES, sampleName } from './sectionTypes';
 
 describe('guide vocal sample matching', () => {
   const available = new Set(['chorus', 'chorus-2', 'pre-chorus', 'verse']);
@@ -22,7 +22,7 @@ describe('guide vocal sample matching', () => {
 
   it('has an English sample for every Section Type in the shipped pack, Key Change Up and Down included', () => {
     const english = new Set(Object.keys(manifest.guides.en.sections));
-    const missing = SECTION_TYPES.filter((type) => !resolveSectionSample(sectionTypeLabel(type), type, english));
+    const missing = SECTION_TYPES.filter((type) => !resolveSectionSample(sampleName(type), type, english));
     expect(missing).toEqual([]);
   });
 });

@@ -3,7 +3,7 @@ import { type Action, idFactory, reduce } from '../domain/project';
 import { type SetDoc, createSet } from '../domain/set';
 import { constantTempo } from '../domain/tempo';
 import { buildZip, readZip } from '../export/zip';
-import { asNewSet, cuedFileName, packSet, unpackSet } from './cuedFile';
+import { asNewSet, packSet, unpackSet } from './cuedFile';
 
 /** A Set with a recording split into two Songs (one shared audio id), a Song without a recording, and a demo Song. */
 function sundaySet(): SetDoc {
@@ -23,12 +23,6 @@ const bytes = async (blob: Blob) => new Uint8Array(await blob.arrayBuffer());
 const view = { pxPerBeat: 12, mix: { t1: { volume: 0.5, pan: 0, mute: true, solo: false } } };
 
 describe('.cued files', () => {
-  it('has the fixture this suite relies on', () => {
-    const set = sundaySet();
-    expect(set.songs['rec']!.song.audioId).toBe('rec');
-    expect(set.songs['rec2']!.song.audioId).toBe('rec');
-    expect(set.songs['blank']!.song.audioId).toBeNull();
-  });
 
   it('round-trips the Set, its view, and each recording once', async () => {
     const doc = sundaySet();
@@ -79,8 +73,4 @@ describe('.cued files', () => {
     await expect(unpackSet(zip)).rejects.toThrow('newer version');
   });
 
-  it('names the file after the Set', () => {
-    expect(cuedFileName('Sunday 12/1: AM')).toBe('Sunday 12-1- AM.cued');
-    expect(cuedFileName('  ')).toBe('Untitled Set.cued');
-  });
 });

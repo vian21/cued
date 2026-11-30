@@ -21,3 +21,14 @@ export function createDoubleClick(intervalMs = 400) {
     return isDouble;
   };
 }
+
+/** Follows a pointer drag: `move` on every pointer move, then `up` once when the button is released. */
+export function dragPointer(move: (e: PointerEvent) => void, up?: (e: PointerEvent) => void): void {
+  const end = (e: PointerEvent) => {
+    window.removeEventListener('pointermove', move);
+    window.removeEventListener('pointerup', end);
+    up?.(e);
+  };
+  window.addEventListener('pointermove', move);
+  window.addEventListener('pointerup', end);
+}

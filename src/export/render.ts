@@ -44,7 +44,7 @@ export function wavBytes(range: RenderRange, options: RenderOptions): number {
 }
 
 /** The plan's voices and their buffers, with every sample the plan uses loaded. */
-export interface LoadedVoices {
+interface LoadedVoices {
   voices: readonly Voice[];
   bufferOf: (source: VoiceSource) => AudioBuffer | null;
 }

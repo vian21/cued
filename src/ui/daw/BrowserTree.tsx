@@ -219,7 +219,6 @@ export function BrowserTree() {
               className={`tree-row${item.isSelected() ? ' selected' : ''}${node.children ? ' folder' : ''}`}
               style={{ paddingLeft: 6 + level * 14 }}
               draggable={!!leaf}
-              title={leaf ? hint(leaf) : undefined}
               onDoubleClick={() => leaf && use(leaf)}
               onDragStart={(e) => {
                 props.onDragStart?.(e);
@@ -281,16 +280,3 @@ function dragObject(leaf: Leaf): { format: string; data: string; effectAllowed: 
   }
 }
 
-/** Where a Browser item can go (shown as its tooltip). */
-function hint(leaf: Leaf): string {
-  switch (leaf.kind) {
-    case 'section':
-      return t('browser.hintSection');
-    case 'sample':
-      return t('browser.hintSample');
-    case 'click':
-      return t('browser.hintClick');
-    case 'key':
-      return t('browser.hintKey');
-  }
-}
