@@ -1,0 +1,7 @@
+{
+  "$schema": "https://raw.githubusercontent.com/fallow-rs/fallow/main/schema.json",
+  // Built into sw.js by scripts/serviceWorkerPlugin.ts, which names it by path.
+  "entry": ["src/offline/serviceWorker.ts"],
+  // macOS tool that scripts/import-samples.mjs runs.
+  "ignoreBinaries": ["afconvert"]
+}
