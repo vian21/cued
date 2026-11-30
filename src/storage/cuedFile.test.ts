@@ -35,7 +35,7 @@ describe('.cued files', () => {
     const recording = new Blob([new Uint8Array([1, 2, 3, 4, 5])]);
     const file = await packSet({ doc, view, audio: new Map([['rec', recording], ['unused', new Blob(['x'])]]) });
 
-    expect((await readZip(file)).map((f) => f.name)).toEqual(['cued.json', 'set.json', 'view.json', 'audio/rec']);
+    expect((await readZip(file)).map((f) => f.name)).toEqual(['set.json', 'view.json', 'audio/rec']);
     const back = await unpackSet(file);
     expect(back.doc).toEqual(doc);
     expect(back.view).toEqual(view);
@@ -75,7 +75,7 @@ describe('.cued files', () => {
   });
 
   it('rejects files from a newer version', async () => {
-    const zip = await buildZip([{ name: 'cued.json', data: new Blob([JSON.stringify({ format: 'cued', version: 99 })]) }]);
+    const zip = await buildZip([{ name: 'set.json', data: new Blob([JSON.stringify({ format: 'cued', version: 99, set: sundaySet() })]) }]);
     await expect(unpackSet(zip)).rejects.toThrow('newer version');
   });
 

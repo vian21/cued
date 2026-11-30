@@ -2,8 +2,7 @@
  * .cued files carry a Set between browsers and computers (ADR 0001: no server).
  * A .cued file is a stored zip:
  *
- * - cued.json        { format: 'cued', version }
- * - set.json         the SetDoc
+ * - set.json         { format: 'cued', version, set: the SetDoc }
  * - view.json        the saved window state (zoom, mix, panels), when there is one
  * - audio/<audioId>  each recording the Set's Songs use, as the original file
  *
@@ -33,8 +32,7 @@ export function isCuedFile(file: File): boolean {
 export async function packSet({ doc, view, audio }: CuedContents, date = new Date()): Promise<Blob> {
   const json = (value: unknown) => new Blob([JSON.stringify(value)], { type: 'application/json' });
   const entries = [
-    { name: 'cued.json', data: json({ format: 'cued', version: CUED_VERSION }) },
-    { name: 'set.json', data: json(doc) },
+    { name: 'set.json', data: json({ format: 'cued', version: CUED_VERSION, set: doc }) },
     ...(view === null ? [] : [{ name: 'view.json', data: json(view) }]),
   ];
   for (const audioId of audioIdsOf(doc)) {
@@ -64,10 +62,10 @@ export async function unpackSet(file: Blob): Promise<CuedContents> {
     }
   };
 
-  const header = await readJson('cued.json');
-  if (!isRecord(header) || header['format'] !== 'cued' || typeof header['version'] !== 'number') throw new Error(NOT_CUED);
-  if (header['version'] > CUED_VERSION) throw new Error('This file was saved by a newer version of Cued.');
-  const doc = await readJson('set.json');
+  const saved = await readJson('set.json');
+  if (!isRecord(saved) || saved['format'] !== 'cued' || typeof saved['version'] !== 'number') throw new Error(NOT_CUED);
+  if (saved['version'] > CUED_VERSION) throw new Error('This file was saved by a newer version of Cued.');
+  const doc = saved['set'];
   if (!isSetDoc(doc)) throw new Error('“set.json” is damaged.');
   const view = await readJson('view.json');
 
