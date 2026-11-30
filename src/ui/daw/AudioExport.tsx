@@ -7,8 +7,8 @@
  *   stems and `<Set>.als` beside them. Include Volume and Pan sets Live's
  *   faders and pans there, and the stems are rendered flat, so the mix stays
  *   adjustable in Live.
- * - Bounce Set: one WAV of the mix as preview plays it (mute and solo
- *   included), of the whole Set or the Cycle area.
+ * - Bounce: one WAV of the mix as preview plays it (mute and solo
+ *   included), of the whole Set, one Song, or the Cycle area.
  */
 import { useCallback, useRef, useState } from 'react';
 import { audioContext } from '../../audio/context';
@@ -162,35 +162,39 @@ export function useAudioExport(params: {
 
   const bounce = useCallback(async () => {
     if (!(await confirm())) return;
-    const { set, plan, recordings, mix, master, cycle, cycleOn, prompt } = latest.current;
+    const { set, projection, plan, recordings, mix, master, cycle, cycleOn, prompt } = latest.current;
+    const songs = projection.songs.flatMap(({ songId }) => {
+      const doc = set.songs[songId];
+      return doc ? [{ songId, title: doc.song.title }] : [];
+    });
     const v = await prompt({
-      title: 'Bounce Set',
+      title: 'Bounce',
       submitLabel: 'Bounce',
       fields: [
-        ...(cycle
-          ? [
-              {
-                key: 'range',
-                label: 'Range:',
-                kind: 'select' as const,
-                value: cycleOn ? 'cycle' : 'set',
-                options: [
-                  { value: 'set', label: 'Entire Set' },
-                  { value: 'cycle', label: 'Cycle' },
-                ],
-              },
-            ]
-          : []),
+        {
+          key: 'range',
+          label: 'Range:',
+          kind: 'select',
+          value: cycle && cycleOn ? 'cycle' : 'set',
+          options: [
+            { value: 'set', label: 'Entire Set' },
+            ...songs.map((s) => ({ value: `song:${s.songId}`, label: s.title })),
+            ...(cycle ? [{ value: 'cycle', label: 'Cycle' }] : []),
+          ],
+        },
         ...FORMAT_FIELDS,
       ],
     });
     if (!v) return;
-    const range = bounceRange(plan, (v['range'] ?? 'set') as BounceRange, cycle);
+    const choice = v['range'] ?? 'set';
+    const song = choice.startsWith('song:') ? songs.find((s) => s.songId === choice.slice(5)) : undefined;
+    const which: BounceRange = song ? { kind: 'song', songId: song.songId } : choice === 'cycle' ? { kind: 'cycle' } : { kind: 'set' };
+    const range = bounceRange(plan, projection, which, cycle);
     const channels = bounceChannels(
       set.tracks.map((t) => t.id),
       mix,
     );
-    await run('Bouncing', 'Bounce Failed', bounceFileName(set.title), (onProgress, signal) =>
+    await run('Bouncing', 'Bounce Failed', bounceFileName(song?.title ?? set.title), (onProgress, signal) =>
       renderBounce({ plan, channels, master, range, recordings, loadSample, options: formatOf(v), onProgress, signal }),
     );
   }, []);
