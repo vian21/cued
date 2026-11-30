@@ -33,6 +33,8 @@ export interface Workspace {
   exportStems: () => Promise<void>;
   /** Export Project as Ableton Live Set: the same sheet, then a zip of the stems and a `.als`. */
   exportAbleton: () => Promise<void>;
+  /** Bounce: the sheet, then one WAV of the preview mix. */
+  bounce: () => Promise<void>;
   /** Width of the timeline in beats, including empty space after the end. */
   timelineBeats: number;
   /** Output beat under the playhead. */

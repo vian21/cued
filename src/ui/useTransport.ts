@@ -1,6 +1,7 @@
 /** Transport for the Set: play/stop, position, Cycle, Count-in, and the Track mix. */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { type CycleRange, type LaneMix, PreviewEngine } from '../audio/engine';
+import { type CycleRange, PreviewEngine } from '../audio/engine';
+import type { LaneMix } from '../audio/mix';
 import type { PlanHit, PlaybackPlan } from '../audio/plan';
 
 export interface Transport {

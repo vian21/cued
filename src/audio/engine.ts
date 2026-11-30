@@ -7,15 +7,9 @@
  * a second before the current one ends, so the loop is seamless.
  */
 import { audioContext } from './context';
-import { COUNT_IN_CHANNEL, type PlanHit, type PlaybackPlan } from './plan';
+import { type LaneMix, audibleVolume, panOf } from './mix';
+import type { PlanHit, PlaybackPlan } from './plan';
 import { FADE, type Voice, type VoiceSource, planVoices, scheduleVoice } from './voices';
-
-export interface LaneMix {
-  volume: number;
-  pan: number;
-  mute: boolean;
-  solo: boolean;
-}
 
 export interface CycleRange {
   startSec: number;
@@ -98,13 +92,9 @@ export class PreviewEngine {
 
   private applyMix(trackId: string): void {
     const channel = this.channel(trackId);
-    const m = this.mix[trackId] ?? { volume: 1, pan: 0, mute: false, solo: false };
-    // The count-in is heard whatever the Track mutes and solos are.
-    const anySolo = Object.entries(this.mix).some(([id, x]) => x.solo && id !== COUNT_IN_CHANNEL);
-    const audible = trackId === COUNT_IN_CHANNEL || (anySolo ? m.solo : !m.mute);
     const now = this.ctx.currentTime;
-    channel.gain.gain.setTargetAtTime(audible ? m.volume : 0, now, 0.01);
-    channel.pan.pan.setTargetAtTime(m.pan, now, 0.01);
+    channel.gain.gain.setTargetAtTime(audibleVolume(this.mix, trackId), now, 0.01);
+    channel.pan.pan.setTargetAtTime(panOf(this.mix, trackId), now, 0.01);
   }
 
   private channel(trackId: string): { gain: GainNode; pan: StereoPannerNode } {

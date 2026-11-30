@@ -5,7 +5,7 @@
  * Logic's key commands.
  */
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import type { LaneMix } from '../../audio/engine';
+import type { LaneMix } from '../../audio/mix';
 import { COUNT_IN_CHANNEL, type SampleLibrary, buildPlan, countInHits } from '../../audio/plan';
 import { setGuideSchedule } from '../../domain/guides';
 import { projectSet, songAt } from '../../domain/setProjection';
@@ -19,10 +19,10 @@ import { SAMPLES_BASE, type SampleManifest, useSampleManifest } from '../sampleM
 import { useProject } from '../store';
 import { useTransport } from '../useTransport';
 import { AreaBar } from './AreaBar';
+import { useAudioExport } from './AudioExport';
 import { commands } from './commands';
 import { ControlBar } from './ControlBar';
 import { RightPanel } from './RightPanel';
-import { useStemExport } from './StemExport';
 import { TracksArea } from './TracksArea';
 import { type SavedView, initialView, mixOf, savedViewOf, viewReducer } from './view';
 import { type Workspace, WorkspaceContext } from './workspace';
@@ -75,10 +75,11 @@ export function DawWindow({ onClose }: { onClose: () => void }) {
     byTrack[COUNT_IN_CHANNEL] = { volume: click ? mixOf(view.mix, click).volume : 0.6, pan: 0, mute: false, solo: false };
     return byTrack;
   }, [set.tracks, view.mix]);
-  const cycle = useMemo(
-    () => (view.cycleOn && view.cycle ? { startSec: beatToSec(projection.tempo, view.cycle.startBeat), endSec: beatToSec(projection.tempo, view.cycle.endBeat) } : null),
-    [view.cycleOn, view.cycle, projection],
+  const cycleArea = useMemo(
+    () => (view.cycle ? { startSec: beatToSec(projection.tempo, view.cycle.startBeat), endSec: beatToSec(projection.tempo, view.cycle.endBeat) } : null),
+    [view.cycle, projection],
   );
+  const cycle = view.cycleOn ? cycleArea : null;
   const countIn = useCallback(
     (from: number) => (view.countIn ? countInHits(projection, set, library, from, view.countInBars, SAMPLES_BASE) : []),
     [view.countIn, view.countInBars, projection, set, library],
@@ -103,8 +104,8 @@ export function DawWindow({ onClose }: { onClose: () => void }) {
     () => exportProblems(set, (audioId) => audio.get(audioId)?.status === 'ready'),
     [set, audio],
   );
-  // In a non-empty Set the plan runs to the end of the Set, which is what stems cover.
-  const stems = useStemExport({ set, projection, plan, recordings: buffers, problems, mix: view.mix, prompt });
+  // In a non-empty Set the plan runs to the end of the Set, which is what stems and a bounce cover.
+  const audioExport = useAudioExport({ set, projection, plan, recordings: buffers, problems, mix, master: view.master, cycle: cycleArea, cycleOn: view.cycleOn, prompt });
 
   const playheadBeat = secToBeat(projection.tempo, transport.position);
   const ws: Workspace = {
@@ -119,8 +120,9 @@ export function DawWindow({ onClose }: { onClose: () => void }) {
     transport,
     prompt,
     insertFiles,
-    exportStems: stems.exportStems,
-    exportAbleton: stems.exportAbleton,
+    exportStems: audioExport.exportStems,
+    exportAbleton: audioExport.exportAbleton,
+    bounce: audioExport.bounce,
     timelineBeats: projection.totalBeats + tailBeats,
     playheadBeat,
     currentSong: songAt(projection, playheadBeat) ?? projection.songs[0] ?? null,
@@ -171,6 +173,7 @@ export function DawWindow({ onClose }: { onClose: () => void }) {
       if (mod && key === 'u') return handled(), cmd.cycleSelected();
       if (mod && e.shiftKey && key === 'i') return handled(), void cmd.insertAudio(cmd.insertIndexAt(w.playheadBeat));
       if (mod && e.shiftKey && key === 'e') return handled(), void w.exportStems();
+      if (mod && key === 'b') return handled(), void w.bounce();
       if (mod && e.altKey && e.code === 'KeyN') return handled(), void cmd.newSong(cmd.insertIndexAt(w.playheadBeat));
       if (mod && e.key === 'ArrowRight') return handled(), cmd.zoomIn();
       if (mod && e.key === 'ArrowLeft') return handled(), cmd.zoomOut();
@@ -201,7 +204,7 @@ export function DawWindow({ onClose }: { onClose: () => void }) {
           <TracksArea />
           {view.showPanel && <RightPanel />}
         </div>
-        {stems.element}
+        {audioExport.element}
         {importing && (
           <div className="importing" role="status">
             {importing}
