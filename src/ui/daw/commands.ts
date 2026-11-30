@@ -233,7 +233,7 @@ export function commands(ws: Workspace) {
     },
 
     // ---- File ------------------------------------------------------------------
-    /** Export as .cued: the Set, its view, and its recordings in one file. */
+    /** Export Project as .cued: the Set, its view, and its recordings in one file. */
     exportCued: async () => {
       try {
         const blobs = await Promise.all(audioIdsOf(set).map(async (id) => [id, await getAudio(id)] as const));
