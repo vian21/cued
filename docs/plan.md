@@ -18,7 +18,7 @@ Cued is a desktop browser tool for worship leaders who prepare rehearsal materia
 | Right panel | Two tabs: **Arrangement** (Ardour-style list of Songs and items with start/end, drag to reorder, ⌥-drag to copy) and **Browser** (Ableton-style searchable tree: Songs and Sections, Dynamic Cues, Guide Vocals, Click Sounds, Drone Keys) |
 | Left out | Inspector, editors pane, Mixer, recording/takes, Smart Controls, automation, Flex, plugins, Loop browser, free text Markers |
 
-Cutting works the Logic way: Scissors on an Audio region, or ⌘T at the playhead. Arrangement markers are dragged to reorder, ⌥-dragged to copy, and right-clicked for Section Type, Repeat, Section Extension, and Count-In. Dragging a marker's right edge moves the cut at the end of its Section. **Every area has a right-click menu** (Songs, Arrangement, Tempo, Signature, ruler, each lane, Track headers, both panel tabs), and the same command behaves the same wherever it is reached. Pinch (or ⌘/⌥-scroll) zooms around the pointer. Key commands: Space, Return, `,` `.`, C, K, ⇧K, G, B, T, Z, ⌘T, ⌘D, ⌘U, ⇧⌘I, ⌫, ⌘Z/⇧⌘Z, ⌘←/→.
+Cutting works the Logic way: Scissors on an Audio region, or ⌘T at the playhead. Arrangement markers are dragged to reorder, ⌥-dragged to copy, and right-clicked for Section Type, Repeat, Section Extension, and Count-In. Dragging a marker's right edge moves the cut at the end of its Section. **Every area has a right-click menu** (Songs, Arrangement, Tempo, Signature, ruler, each lane, Track headers, both panel tabs), and the same command behaves the same wherever it is reached. Pinch (or ⌘/⌥-scroll) zooms around the pointer. Key commands: Space, Return, `,` `.`, C, K, ⇧K, G, B, T, Z, ⌘T, ⌘D, ⌘U, ⌘B, ⇧⌘E, ⇧⌘I, ⌫, ⌘Z/⇧⌘Z, ⌘←/→.
 
 Tempo is edited on the Tempo track as in Logic: drag a point up or down (Shift for tenths) or sideways to another bar; double-click or right-click to add, edit, or remove a change. The Signature track sets beats per bar and the note value (quarter, eighth, sixteenth). Edits go to the Tempo Map of the Song heard there. A Song's key is set from a right-click on the Song or its Drone, or by dragging a key from the Browser; each Song has its own key.
 
@@ -97,6 +97,7 @@ Cued applies these rules automatically. Each edit can be undone, and a toast say
     - Each clip's sample has an empty absolute `Path` and an `OriginalCrc` of 0; Live itself always writes both, and its CRC algorithm is undocumented (it is not `crc32 & 0xFFFF`, as als-generator says). Live should find the WAV by its relative path. If it asks for the files or rescans them, compute the CRC once the algorithm is known, or write `Path` as the file name.
     - `NoteAlgorithms` (Live 12's MIDI Tools state) is left out; Live 12 saves include it, als-generator leaves it out. If Live refuses the Set, its error names the element: add the default block from a Live 12.3 save.
     - To close these: open an export in Live 12.3+ and 13, then save it from Live and diff the two files; keep that saved Set as a test fixture.
+- **Bounce (built 2026-11-29):** File ▸ Bounce Set… (⌘B), like Logic's Bounce Project or Section. One stereo WAV (`<Set title>.wav`) of the mix as preview plays it: each Track's volume, pan, mute, and solo, and the master volume. Range: the Entire Set (bar 1 to the end plus 2 s, like the stems) or exactly the Cycle area, offered when there is one and chosen when Cycle is on. 44.1 or 48 kHz, 16 or 24-bit. Same pre-export checks, 4 GB limit, progress panel, and Cancel as the stems; both render through `src/export/render.ts`.
 
 ### Persistence and privacy
 - IndexedDB autosaves each Set about half a second after every change (the control bar shows Saved / Saving… / Not saved). The original audio files are stored as Blobs and decoded when the Set opens; window state (zoom, panels, mix) is saved per Set.
@@ -163,6 +164,7 @@ Each iteration ends with a prototype the client can try and give feedback on.
 4. **Analysis + tempo**: detect BPM, key, and meter, show confidence, correct manually, and add tempo changes.
 5. **Export**: WAV stems, `.als`, MIDI, zip, and the pre-export checks. Check the result in Ableton and Logic.
    - Stems and zip done (2026-11-27); `.als` done (2026-11-29; checked against Live-saved Sets and parsers on 2026-11-30, still to be opened in Live); MIDI (tempo + markers) and the remaining checks to come.
+   - Bounce done (2026-11-29): File ▸ Bounce Set… (⌘B), one WAV of the preview mix, of the Entire Set or the Cycle area (#21).
 6. **Portability**: `.cued` files to move Sets between computers.
    - Done (2026-11-27): File ▸ Export Project as ▸ .cued, Open… on the start screen, and dropping a `.cued` file on the window.
 7. **Transposition**: pick and test a pitch-shift library, then wire it into preview and export.
