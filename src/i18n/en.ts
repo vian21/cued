@@ -380,10 +380,6 @@ export const en = {
     search: 'Search',
     searchLabel: 'Search the Browser',
     preview: 'Preview',
-    hintSection: 'Drag to the Arrangement track',
-    hintSample: 'Drag to a Guide Vocal Track',
-    hintClick: 'Drag to a Click Track',
-    hintKey: 'Drag to a Song or a Drone Track',
     noMatch: 'Nothing matches “{{query}}”.',
   },
   export: {

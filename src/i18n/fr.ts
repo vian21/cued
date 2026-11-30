@@ -378,10 +378,6 @@ export const fr: Resources = {
     search: 'Rechercher',
     searchLabel: 'Rechercher dans le navigateur',
     preview: 'Pré-écoute',
-    hintSection: 'Faire glisser vers la piste d’arrangement',
-    hintSample: 'Faire glisser vers une piste de voix guide',
-    hintClick: 'Faire glisser vers une piste de clic',
-    hintKey: 'Faire glisser vers une chanson ou une piste de drone',
     noMatch: 'Aucun résultat pour « {{query}} ».',
   },
   export: {
