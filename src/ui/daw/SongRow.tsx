@@ -9,6 +9,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { segmentAt } from '../../domain/tempo';
 import { meterText } from '../../domain/meter';
+import { formatNumber, t } from '../../i18n';
 import { commands } from './commands';
 import { useContextMenu } from './Menu';
 import { songMenu } from './menus';
@@ -78,8 +79,8 @@ export function SongRow() {
         } else {
           const index = cmd.insertIndexAt(beat);
           menu.open(e, [
-            { label: 'New Song Here…', onSelect: () => void cmd.newSong(index) },
-            { label: 'Insert Audio File…', onSelect: () => void cmd.insertAudio(index) },
+            { label: t('song.newHere'), onSelect: () => void cmd.newSong(index) },
+            { label: t('command.insertAudioFile'), onSelect: () => void cmd.insertAudio(index) },
           ]);
         }
       }}
@@ -111,7 +112,7 @@ export function SongRow() {
               <div
                 className="song-gap"
                 style={{ left: geo.x(span.gapStartBeat), width: geo.x(span.startBeat - span.gapStartBeat) }}
-                title="Gap"
+                title={t('gap.gap')}
                 onDoubleClick={() => void cmd.editGap(span.songId)}
               >
                 {cmd.gapLabel(gap)}
@@ -133,9 +134,9 @@ export function SongRow() {
               <span className="song-name">{doc.song.title}</span>
               <span className="song-meta">
                 {doc.song.key ? `${doc.song.key} · ` : ''}
-                {Math.round(seg.bpm * 10) / 10} bpm · {meterText(seg)}
+                {t('tempo.bpm', { bpm: formatNumber(seg.bpm, 1) })} · {meterText(seg)}
               </span>
-              {doc.song.audioId && ws.audio.get(doc.song.audioId)?.status === 'missing' && <span className="song-meta warn">Recording missing</span>}
+              {doc.song.audioId && ws.audio.get(doc.song.audioId)?.status === 'missing' && <span className="song-meta warn">{t('song.recordingMissing')}</span>}
             </div>
           </div>
         );

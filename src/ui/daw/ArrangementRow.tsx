@@ -12,9 +12,11 @@
  */
 import { useMemo, useRef, useState } from 'react';
 import { dropIndex } from '../../domain/arrangement';
-import { SECTION_TYPES, sectionTypeLabel } from '../../domain/sectionTypes';
+import { SECTION_TYPES } from '../../domain/sectionTypes';
 import { itemSpan, sourceAt } from '../../domain/setProjection';
 import { getSection, isMarked, sectionIndexAt, sectionRange } from '../../domain/song';
+import { t } from '../../i18n';
+import { sectionTypeLabel } from '../../i18n/text';
 import { sectionColor, textOn } from '../sectionColors';
 import { SECTION_MIME } from './BrowserTree';
 import { newId } from '../store';
@@ -115,7 +117,7 @@ export function ArrangementRow() {
   const emptyMenu = (clientX: number, free: boolean): MenuEntry[] => {
     const beat = geo.snap(localX(clientX) / view.pxPerBeat, free);
     const span = projection.songs.find((s) => beat >= s.gapStartBeat && beat < s.endBeat) ?? projection.songs[projection.songs.length - 1];
-    if (!span) return [{ label: 'New Song…', onSelect: () => void cmd.newSong(0) }];
+    if (!span) return [{ label: t('command.newSong'), onSelect: () => void cmd.newSong(0) }];
     const doc = set.songs[span.songId]!;
     // Marking needs an unmarked Section under the pointer.
     const at = sourceAt(projection, beat);
@@ -129,17 +131,17 @@ export function ArrangementRow() {
       { kind: 'heading', label: doc.song.title },
       {
         kind: 'submenu',
-        label: 'New Section Here',
+        label: t('item.newSectionHere'),
         disabled: !unmarked,
-        entries: SECTION_TYPES.map((t) => ({
-          label: sectionTypeLabel(t),
-          swatch: sectionColor(t),
-          onSelect: () => at && dispatch({ type: 'section/mark', songId: span.songId, beat: at.sourceBeat, bars: NEW_SECTION_BARS, sectionType: t, idSeed: newId() }),
+        entries: SECTION_TYPES.map((type) => ({
+          label: sectionTypeLabel(type),
+          swatch: sectionColor(type),
+          onSelect: () => at && dispatch({ type: 'section/mark', songId: span.songId, beat: at.sourceBeat, bars: NEW_SECTION_BARS, sectionType: type, idSeed: newId() }),
         })),
       },
-      { kind: 'submenu', label: 'Repeat a Section Here', disabled: reuse.length === 0, entries: reuse },
+      { kind: 'submenu', label: t('item.repeatSectionHere'), disabled: reuse.length === 0, entries: reuse },
       { kind: 'separator' },
-      { label: 'Reset Arrangement to Song Order', onSelect: () => cmd.resetArrangement(span.songId) },
+      { label: t('command.resetArrangement'), onSelect: () => cmd.resetArrangement(span.songId) },
     ];
   };
 
@@ -194,7 +196,7 @@ export function ArrangementRow() {
         const handle = (edge: 'start' | 'end') => (
           <span
             className={`arr-resize ${edge}`}
-            title={edge === 'start' ? 'Resize start' : 'Resize end'}
+            title={edge === 'start' ? t('item.resizeStart') : t('item.resizeEnd')}
             onPointerDown={(e) => {
               if (e.button !== 0) return;
               e.stopPropagation();
@@ -245,8 +247,8 @@ export function ArrangementRow() {
                 {item.repeats > 1 && <span className="badge">×{item.repeats}</span>}
                 {item.extensionBars > 0 && <span className="badge">+{item.extensionBars}</span>}
                 {item.countInBars !== null && (
-                  <span className="badge" title="Count-In override">
-                    {item.countInBars === 0 ? 'no count' : `${item.countInBars}-bar count`}
+                  <span className="badge" title={t('item.countInOverride')}>
+                    {item.countInBars === 0 ? t('item.noCount') : t('item.barCount', { count: item.countInBars })}
                   </span>
                 )}
               </>

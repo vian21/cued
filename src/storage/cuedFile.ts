@@ -10,6 +10,7 @@
  * already on this computer.
  */
 import { type SetDoc, audioIdsOf, normalizeSet } from '../domain/set';
+import { CuedError } from '../errors';
 import { safeFileName } from '../export/fileNames';
 import { type ZipFile, buildZip, readZip } from '../export/zip';
 
@@ -43,14 +44,15 @@ export async function packSet({ doc, view, audio }: CuedContents, date = new Dat
   return buildZip(entries, date);
 }
 
-const NOT_CUED = 'This is not a Cued file.';
+const notCued = () => new CuedError('notCued', 'This is not a Cued file.');
+const damaged = (name: string) => new CuedError('damaged', `“${name}” is damaged.`, { name });
 
 export async function unpackSet(file: Blob): Promise<CuedContents> {
   let files: ZipFile[];
   try {
     files = await readZip(file);
   } catch {
-    throw new Error(NOT_CUED);
+    throw notCued();
   }
   const byName = new Map(files.map((f) => [f.name, f]));
   const readJson = async (name: string): Promise<unknown> => {
@@ -59,15 +61,15 @@ export async function unpackSet(file: Blob): Promise<CuedContents> {
     try {
       return JSON.parse(await (await entry.read()).text()) as unknown;
     } catch {
-      throw new Error(`“${name}” is damaged.`);
+      throw damaged(name);
     }
   };
 
   const saved = await readJson('set.json');
-  if (!isRecord(saved) || saved['format'] !== 'cued' || typeof saved['version'] !== 'number') throw new Error(NOT_CUED);
-  if (saved['version'] > CUED_VERSION) throw new Error('This file was saved by a newer version of Cued.');
+  if (!isRecord(saved) || saved['format'] !== 'cued' || typeof saved['version'] !== 'number') throw notCued();
+  if (saved['version'] > CUED_VERSION) throw new CuedError('newerVersion', 'This file was saved by a newer version of Cued.');
   const doc = saved['set'];
-  if (!isSetDoc(doc)) throw new Error('“set.json” is damaged.');
+  if (!isSetDoc(doc)) throw damaged('set.json');
   const view = await readJson('view.json');
 
   const audio = new Map<string, Blob>();
@@ -103,7 +105,7 @@ async function readChecked(entry: ZipFile): Promise<Blob> {
   try {
     return await entry.read();
   } catch {
-    throw new Error(`“${entry.name}” is damaged.`);
+    throw damaged(entry.name);
   }
 }
 

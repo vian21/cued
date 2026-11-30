@@ -12,6 +12,7 @@
  */
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { barLines, beatToSec, secToBeat } from '../../domain/tempo';
+import { t } from '../../i18n';
 import { isAudioFile } from '../importAudio';
 import { ArrangementRow } from './ArrangementRow';
 import { commands } from './commands';
@@ -194,17 +195,17 @@ export function TracksArea() {
     >
       <div className="headers" ref={headersRef}>
         <div className="row-global global-header">
-          <strong style={{ color: 'var(--text)' }}>Songs</strong>
+          <strong style={{ color: 'var(--text)' }}>{t('tracksArea.songs')}</strong>
           <span className="grow" />
-          <span title="Set length">{formatLength(beatToSec(projection.tempo, projection.totalBeats))}</span>
+          <span title={t('tracksArea.setLength')}>{formatLength(beatToSec(projection.tempo, projection.totalBeats))}</span>
         </div>
-        <div className="row-global global-header">Arrangement</div>
+        <div className="row-global global-header">{t('tracksArea.arrangement')}</div>
         {view.showGlobalTracks && <GlobalRowHeaders />}
         <div className="row-ruler ruler-header">
-          <span className="grow">Tracks</span>
+          <span className="grow">{t('tracksArea.tracks')}</span>
           <button
             className="btn mini"
-            title="New Track"
+            title={t('command.newTrack')}
             onClick={(e) => {
               const r = e.currentTarget.getBoundingClientRect();
               menu.open({ clientX: r.left, clientY: r.bottom + 2 }, newTrackEntries(cmd));
@@ -261,18 +262,18 @@ export function TracksArea() {
               <TrackLane key={track.id} track={track} />
             ))}
             {set.order.length === 0 && !view.emptyHintHidden && (
-              <div className="empty-set" role="dialog" aria-label="Start the Set">
-                <button className="btn mini close" title="Close" aria-label="Close" onClick={() => setView({ type: 'set', patch: { emptyHintHidden: true } })}>
+              <div className="empty-set" role="dialog" aria-label={t('tracksArea.startSet')}>
+                <button className="btn mini close" title={t('common.close')} aria-label={t('common.close')} onClick={() => setView({ type: 'set', patch: { emptyHintHidden: true } })}>
                   <Icon.close />
                 </button>
-                <strong>No Songs yet</strong>
-                <span>Add a Song, or drop audio files here.</span>
+                <strong>{t('tracksArea.noSongsYet')}</strong>
+                <span>{t('tracksArea.emptyLine')}</span>
                 <div className="actions">
                   <button className="btn" onClick={() => void cmd.newSong(0)}>
-                    <Icon.plus /> New Song…
+                    <Icon.plus /> {t('command.newSong')}
                   </button>
                   <button className="btn" onClick={() => void cmd.insertAudio(0)}>
-                    Insert Audio File…
+                    {t('command.insertAudioFile')}
                   </button>
                 </div>
               </div>

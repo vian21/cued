@@ -4,6 +4,7 @@
  * a Song's menu. Automatic detection comes in iteration 4.
  */
 import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { MAX_BPM, MIN_BPM } from '../../domain/tempo';
 import { commands } from './commands';
 import { Popover } from './Popover';
@@ -12,6 +13,7 @@ import { useWorkspace } from './workspace';
 export function TempoPopover({ songId, anchor, onClose }: { songId: string; anchor: DOMRect; onClose: () => void }) {
   const ws = useWorkspace();
   const { dispatch } = ws;
+  const { t } = useTranslation();
   const song = ws.set.songs[songId]!.song;
   const first = song.tempo.segments[0]!;
   const [bpm, setBpm] = useState(String(first.bpm));
@@ -58,28 +60,28 @@ export function TempoPopover({ songId, anchor, onClose }: { songId: string; anch
   );
 
   return (
-    <Popover anchor={anchor} onClose={onClose} label="Tempo and grid">
-      <h3>Tempo &amp; Grid · {song.title}</h3>
+    <Popover anchor={anchor} onClose={onClose} label={t('tempo.gridLabel')}>
+      <h3>{t('tempo.gridTitle', { song: song.title })}</h3>
       <div className="row">
-        <span>Tempo (bpm)</span>
+        <span>{t('tempo.tempoBpm')}</span>
         <span style={{ display: 'flex', gap: 6 }}>
           {field(bpm, setBpm, commitBpm, 0.1)}
-          <button className="btn" onClick={tap} title="Tap tempo">Tap</button>
+          <button className="btn" onClick={tap} title={t('tempo.tapTempo')}>{t('tempo.tap')}</button>
         </span>
       </div>
       <div className="row">
-        <span>Bar 1 at (s)</span>
+        <span>{t('tempo.bar1At')}</span>
         {field(origin, setOrigin, commitOrigin, 0.001)}
       </div>
       <div className="row">
-        <span>Nudge bar 1</span>
+        <span>{t('tempo.nudgeBar1')}</span>
         <span className="group">
           <button className="btn" onClick={() => commitOrigin(song.tempo.originSec - 0.01)}>−10 ms</button>
           <button className="btn" onClick={() => commitOrigin(song.tempo.originSec + 0.01)}>+10 ms</button>
         </span>
       </div>
       <button className="btn" disabled={playheadSourceSec === null} onClick={() => playheadSourceSec !== null && commitOrigin(playheadSourceSec)}>
-        Set Bar 1 to Playhead
+        {t('tempo.setBar1')}
       </button>
     </Popover>
   );

@@ -3,11 +3,12 @@ import { type HistoryAction, historyReducer, initialHistory } from '../domain/hi
 import { idFactory } from '../domain/project';
 import { createSet } from '../domain/set';
 import { constantTempo } from '../domain/tempo';
-import { exportProblems, problemLabel } from './checks';
+import { problemText } from '../i18n/text';
+import { exportProblems } from './checks';
 
 const check = (actions: HistoryAction[], ready = (_: string) => true) => {
   const set = actions.reduce(historyReducer, initialHistory(createSet('set', 'Sunday', idFactory('t')))).present;
-  return exportProblems(set, ready).map(problemLabel);
+  return exportProblems(set, ready).map(problemText);
 };
 
 // A 120 bpm Song of 8 bars with one Section.

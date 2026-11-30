@@ -14,8 +14,10 @@
 import { dragAndDropFeature, hotkeysCoreFeature, selectionFeature, syncDataLoaderFeature } from '@headless-tree/core';
 import { useTree } from '@headless-tree/react';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { PITCHES, SONG_KEYS } from '../../domain/keys';
 import type { SetDoc } from '../../domain/set';
+import { t } from '../../i18n';
 import { itemAt } from '../../domain/setProjection';
 import { CLICK_MIME, CUE_MIME, type CueDrag, type SampleManifest, SAMPLES_BASE, prettifyKey } from '../sampleManifest';
 import { sectionColor } from '../sectionColors';
@@ -80,8 +82,8 @@ function buildIndex(set: SetDoc, manifest: SampleManifest | null): Map<string, B
       leaf(id, n, { kind: 'sample', cue: { kind: 'count', key: n }, url: SAMPLES_BASE + file }, Icon.voice);
       return id;
     });
-    folder(`names:${code}`, 'Section Names', names);
-    folder(`counts:${code}`, 'Counts', counts);
+    folder(`names:${code}`, t('lane.sectionNames'), names);
+    folder(`counts:${code}`, t('lane.counts'), counts);
     folder(`guide:${code}`, lang.label, [`names:${code}`, `counts:${code}`]);
     guideFolders.push(`guide:${code}`);
   }
@@ -98,12 +100,12 @@ function buildIndex(set: SetDoc, manifest: SampleManifest | null): Map<string, B
     return id;
   });
 
-  folder('songs', 'Songs in this Set', songIds, Icon.wave);
-  folder('cues', 'Dynamic Cues', cueFolders, Icon.cue);
-  folder('guides', 'Guide Vocals', guideFolders, Icon.voice);
-  folder('clicks', 'Click Sounds', kits, Icon.metronome);
-  folder('keys', 'Drone Keys', keys, Icon.drone);
-  folder(ROOT, 'Browser', ['songs', 'cues', 'guides', 'clicks', 'keys']);
+  folder('songs', t('browser.songsInSet'), songIds, Icon.wave);
+  folder('cues', t('browser.dynamicCues'), cueFolders, Icon.cue);
+  folder('guides', t('browser.guideVocals'), guideFolders, Icon.voice);
+  folder('clicks', t('browser.clickSounds'), kits, Icon.metronome);
+  folder('keys', t('browser.droneKeys'), keys, Icon.drone);
+  folder(ROOT, t('browser.browser'), ['songs', 'cues', 'guides', 'clicks', 'keys']);
   return index;
 }
 
@@ -140,9 +142,11 @@ export function BrowserTree() {
   const ws = useWorkspace();
   const { set, manifest, dispatch, view, setView } = ws;
   const [query, setQuery] = useState('');
+  const { i18n } = useTranslation();
   const expanded = view.browserExpanded;
   const setExpanded = (ids: readonly string[]) => setView({ type: 'set', patch: { browserExpanded: ids } });
-  const index = useMemo(() => buildIndex(set, manifest), [set, manifest]);
+  // The folder names are in the UI language.
+  const index = useMemo(() => buildIndex(set, manifest), [set, manifest, i18n.language]);
   const filtered = useMemo(() => filterIndex(index, query), [index, query]);
   const data = useRef({ index, filtered });
   data.current = { index, filtered };
@@ -191,9 +195,9 @@ export function BrowserTree() {
         <Icon.search />
         <input
           type="search"
-          placeholder="Search"
+          placeholder={t('browser.search')}
           value={query}
-          aria-label="Search the Browser"
+          aria-label={t('browser.searchLabel')}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => {
             e.stopPropagation();
@@ -201,7 +205,7 @@ export function BrowserTree() {
           }}
         />
       </label>
-      <div {...tree.getContainerProps('Browser')} className="tree">
+      <div {...tree.getContainerProps(t('browser.browser'))} className="tree">
         {tree.getItems().map((item) => {
           const node = item.getItemData();
           const level = item.getItemMeta().level;
@@ -243,7 +247,7 @@ export function BrowserTree() {
               {leaf && leaf.kind !== 'section' && (leaf.kind !== 'key' || leaf.url) && (
                 <button
                   className="btn play-mini"
-                  title="Preview"
+                  title={t('browser.preview')}
                   onClick={(e) => {
                     e.stopPropagation();
                     play(leaf);
@@ -255,7 +259,7 @@ export function BrowserTree() {
             </div>
           );
         })}
-        {query && tree.getItems().length === 0 && <p className="muted list-empty">Nothing matches “{query}”.</p>}
+        {query && tree.getItems().length === 0 && <p className="muted list-empty">{t('browser.noMatch', { query })}</p>}
       </div>
     </div>
   );
@@ -281,12 +285,12 @@ function dragObject(leaf: Leaf): { format: string; data: string; effectAllowed: 
 function hint(leaf: Leaf): string {
   switch (leaf.kind) {
     case 'section':
-      return 'Drag to the Arrangement track';
+      return t('browser.hintSection');
     case 'sample':
-      return 'Drag to a Guide Vocal Track';
+      return t('browser.hintSample');
     case 'click':
-      return 'Drag to a Click Track';
+      return t('browser.hintClick');
     case 'key':
-      return 'Drag to a Song or a Drone Track';
+      return t('browser.hintKey');
   }
 }

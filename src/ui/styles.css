@@ -339,7 +339,7 @@ button.global-label:hover { color: #fff; background: rgb(255 255 255 / 0.05); }
 .chooser main h2 { margin: 0 0 12px; font-size: 20px; font-weight: 600; }
 .chooser main h3 { margin: 0 0 8px; font-size: 12px; font-weight: 600; color: var(--faint); text-transform: uppercase; letter-spacing: 0.6px; }
 .chooser .actions { display: flex; justify-content: flex-end; align-items: center; gap: 10px; }
-.new-set .sheet-row { grid-template-columns: 70px 1fr; }
+.new-set .sheet-row { grid-template-columns: 70px 1fr; gap: 10px; }
 .new-set .actions { margin-top: 10px; }
 .new-set .field-input { width: 100%; height: 26px; font-size: 13px; }
 .recent { flex: 1; min-height: 0; display: flex; flex-direction: column; }
@@ -357,19 +357,21 @@ button.global-label:hover { color: #fff; background: rgb(255 255 255 / 0.05); }
 
 /* Sheets (Logic-style modal forms) */
 .sheet-backdrop { position: fixed; inset: 0; z-index: 200; background: rgb(0 0 0 / 0.35); display: grid; place-items: start center; padding-top: 12vh; }
-.sheet { width: min(420px, 92vw); padding: 18px 20px 14px; border-radius: 10px; background: var(--window); box-shadow: 0 0 0 0.5px rgb(255 255 255 / 0.18), 0 20px 50px var(--shadow); display: grid; gap: 12px; }
+/* As wide as its title and fields need (French runs longer), from 420px; messages and lists wrap instead of widening it. */
+.sheet { width: max-content; min-width: min(420px, 92vw); max-width: min(560px, 92vw); padding: 18px 20px 14px; border-radius: 10px; background: var(--window); box-shadow: 0 0 0 0.5px rgb(255 255 255 / 0.18), 0 20px 50px var(--shadow); display: grid; gap: 12px; }
 .sheet h2 { margin: 0; font-size: 14px; font-weight: 600; }
-.sheet p { margin: 0; font-size: 12px; line-height: 1.45; }
-.sheet-fields { display: grid; gap: 8px; }
-.sheet-list { margin: 0; padding: 6px 10px; list-style: none; max-height: 40vh; overflow-y: auto; border-radius: 6px; background: var(--inset); font-size: 12px; line-height: 1.6; color: var(--text); }
+.sheet p { margin: 0; font-size: 12px; line-height: 1.45; contain: inline-size; }
+/* One label column for every row, as wide as the longest label (French labels run longer). */
+.sheet-fields { display: grid; grid-template-columns: minmax(110px, max-content) 1fr; gap: 8px 10px; }
+.sheet-list { contain: inline-size; margin: 0; padding: 6px 10px; list-style: none; max-height: 40vh; overflow-y: auto; border-radius: 6px; background: var(--inset); font-size: 12px; line-height: 1.6; color: var(--text); }
 .sheet-list li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sheet-fields:empty { display: none; }
-.sheet-row { display: grid; grid-template-columns: 110px 1fr; align-items: center; gap: 10px; color: var(--muted); }
-.sheet-row > span:first-child { text-align: right; }
+.sheet-row { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; color: var(--muted); }
+.sheet-row > span:first-child { text-align: right; white-space: nowrap; }
 .sheet-input { display: flex; align-items: center; gap: 6px; }
 .sheet .field-input { width: 100%; height: 24px; font-size: 13px; }
 .sheet .select { height: 24px; justify-self: start; min-width: 160px; }
-.sheet.wide { width: min(560px, 92vw); }
+.sheet.wide { width: min(640px, 92vw); max-width: min(640px, 92vw); }
 .sheet .select.wide { justify-self: stretch; }
 .sheet-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
 .btn.default { background: linear-gradient(#3d97f5, #2a7fe0); color: #fff; }
@@ -465,7 +467,7 @@ body.is-col-resizing, body.is-col-resizing * { cursor: col-resize !important; }
 
 /* Export progress */
 .export-progress { position: fixed; inset: 0; display: grid; place-items: center; background: rgb(0 0 0 / 0.35); z-index: 60; }
-.export-progress .sheet { width: min(360px, 92vw); }
+.export-progress .sheet { width: min(360px, 92vw); min-width: 0; }
 .export-progress progress { width: 100%; height: 6px; accent-color: var(--blue); }
 .export-progress .row { display: flex; justify-content: space-between; align-items: center; color: var(--muted); font-variant-numeric: tabular-nums; }
 

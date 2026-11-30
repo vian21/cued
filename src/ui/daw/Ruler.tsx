@@ -5,6 +5,7 @@
  */
 import { useRef, useState } from 'react';
 import { barBeatAt, barLines, beatToSec, secToBeat } from '../../domain/tempo';
+import { t, tip } from '../../i18n';
 import { commands } from './commands';
 import { useContextMenu } from './Menu';
 import { timelineMenu } from './menus';
@@ -43,8 +44,8 @@ export function Ruler() {
         menu.open(e, [
           ...(view.cycle
             ? [
-                { label: 'Cycle', checked: view.cycleOn, shortcut: 'C', onSelect: () => setView({ type: 'toggle', key: 'cycleOn' }) },
-                { label: 'Clear Cycle Area', onSelect: () => setView({ type: 'set', patch: { cycle: null, cycleOn: false } }) },
+                { label: t('control.cycle'), checked: view.cycleOn, shortcut: 'C', onSelect: () => setView({ type: 'toggle', key: 'cycleOn' }) },
+                { label: t('timeline.clearCycleArea'), onSelect: () => setView({ type: 'set', patch: { cycle: null, cycleOn: false } }) },
                 { kind: 'separator' as const },
               ]
             : []),
@@ -55,7 +56,7 @@ export function Ruler() {
       <div className="ruler" />
       <div
         className="cycle-strip"
-        title="Cycle (C)"
+        title={tip(t('control.cycle'), 'C')}
         onPointerDown={(e) => {
           if (e.button !== 0) return;
           capturePointer(e.currentTarget, e.pointerId);

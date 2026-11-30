@@ -17,13 +17,13 @@ export type StemNameToken = (typeof STEM_NAME_TOKENS)[number];
 
 export const DEFAULT_STEM_PATTERN = '{Set} - {Tempo} - {Key} - {Number} {Track}';
 
-/** The choices of the File Names menu in the export sheet; "Custom" is any other pattern. */
-export const STEM_NAME_PRESETS: ReadonlyArray<{ label: string; pattern: string }> = [
-  { label: 'Track Number and Name', pattern: '{Number} {Track}' },
-  { label: 'Track Name', pattern: '{Track}' },
-  { label: 'Set, Track Number and Name', pattern: '{Set} - {Number} {Track}' },
-  { label: 'Set, Tempo, Key, Track Number and Name', pattern: DEFAULT_STEM_PATTERN },
-];
+/** The choices of the File Names menu in the export sheet, by id (the UI names them); "Custom" is any other pattern. */
+export const STEM_NAME_PRESETS = [
+  { id: 'NumberTrack', pattern: '{Number} {Track}' },
+  { id: 'Track', pattern: '{Track}' },
+  { id: 'SetNumberTrack', pattern: '{Set} - {Number} {Track}' },
+  { id: 'SetTempoKeyNumberTrack', pattern: DEFAULT_STEM_PATTERN },
+] as const;
 
 /** The values that are the same for every stem of one export. */
 export type SetNameValues = Record<Exclude<StemNameToken, 'Number' | 'Track'>, string>;

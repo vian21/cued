@@ -6,6 +6,7 @@
  */
 import type { ReactNode } from 'react';
 import type { Track, TrackKind } from '../../domain/set';
+import { t } from '../../i18n';
 import { commands } from './commands';
 import { Icon } from './icons';
 import { useContextMenu } from './Menu';
@@ -52,10 +53,10 @@ export function TrackHeader({ track, onGrab, dragging }: { track: Track; onGrab:
       </div>
       <div className="track-controls">
         <div className="ms">
-          <button className={`btn mute${mix.mute ? ' on' : ''}`} title={`Mute ${track.name}`} aria-pressed={mix.mute} onClick={() => set({ mute: !mix.mute })}>
+          <button className={`btn mute${mix.mute ? ' on' : ''}`} title={t('track.mute', { track: track.name })} aria-pressed={mix.mute} onClick={() => set({ mute: !mix.mute })}>
             M
           </button>
-          <button className={`btn solo${mix.solo ? ' on' : ''}`} title={`Solo ${track.name}`} aria-pressed={mix.solo} onClick={() => set({ solo: !mix.solo })}>
+          <button className={`btn solo${mix.solo ? ' on' : ''}`} title={t('track.solo', { track: track.name })} aria-pressed={mix.solo} onClick={() => set({ solo: !mix.solo })}>
             S
           </button>
         </div>
@@ -66,8 +67,8 @@ export function TrackHeader({ track, onGrab, dragging }: { track: Track; onGrab:
             max={1.5}
             step={0.01}
             value={mix.volume}
-            title={`Volume ${Math.round(mix.volume * 100)}%`}
-            aria-label={`${track.name} volume`}
+            title={t('track.volume', { value: Math.round(mix.volume * 100) })}
+            aria-label={t('track.trackVolume', { track: track.name })}
             onChange={(e) => set({ volume: Number(e.target.value) })}
             onDoubleClick={() => set({ volume: 1 })}
           />
@@ -109,7 +110,7 @@ function TrackSetting({ track }: { track: Track }) {
       <select
         className={`select${songId && track.songKits?.[songId] ? ' own' : ''}`}
         value={cmd.clickKitShown(track)}
-        aria-label="Click sound"
+        aria-label={t('track.clickSoundLabel')}
         onChange={(e) => cmd.setClickKit(track, e.target.value)}
       >
         {Object.entries(manifest.clicks).map(([id, kit]) => (
@@ -125,7 +126,7 @@ function TrackSetting({ track }: { track: Track }) {
       <select
         className="select"
         value={track.language}
-        aria-label="Guide language"
+        aria-label={t('track.guideLanguage')}
         onChange={(e) => dispatch({ type: 'track/update', trackId: track.id, patch: { language: e.target.value } })}
       >
         {Object.entries(manifest.guides).map(([code, g]) => (
@@ -154,17 +155,17 @@ function PanKnob({ value, onChange, label }: { value: number; onChange: (v: numb
     el.addEventListener('pointermove', move);
     el.addEventListener('pointerup', up);
   };
-  const text = value === 0 ? 'C' : value < 0 ? `L${Math.round(-value * 100)}` : `R${Math.round(value * 100)}`;
+  const text = value === 0 ? t('track.panCenter') : t(value < 0 ? 'track.panLeft' : 'track.panRight', { value: Math.round(Math.abs(value) * 100) });
   return (
     <div
       className="knob"
       role="slider"
-      aria-label={`${label} pan`}
+      aria-label={t('track.trackPan', { track: label })}
       aria-valuemin={-1}
       aria-valuemax={1}
       aria-valuenow={value}
       tabIndex={0}
-      title={`Pan ${text}`}
+      title={t('track.pan', { value: text })}
       style={{ '--angle': `${value * 135}deg` } as React.CSSProperties}
       onPointerDown={onPointerDown}
       onDoubleClick={() => onChange(0)}

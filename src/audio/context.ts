@@ -1,4 +1,6 @@
 /** One shared AudioContext, created on first use (browsers need a user gesture). */
+import { CuedError } from '../errors';
+
 let context: AudioContext | null = null;
 
 export function audioContext(): AudioContext {
@@ -11,7 +13,7 @@ export async function decodeAudioFile(file: Blob): Promise<AudioBuffer> {
   try {
     return await audioContext().decodeAudioData(bytes);
   } catch {
-    throw new Error('This file could not be decoded. Try WAV, MP3, or M4A/AAC.');
+    throw new CuedError('cannotDecode', 'This file could not be decoded. Try WAV, MP3, or M4A/AAC.');
   }
 }
 

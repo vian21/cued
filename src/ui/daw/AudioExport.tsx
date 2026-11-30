@@ -11,6 +11,7 @@
  *   included), of the whole Set, one Song, or the Cycle area.
  */
 import { useCallback, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { audioContext } from '../../audio/context';
 import type { CycleRange } from '../../audio/engine';
 import type { LaneMix } from '../../audio/mix';
@@ -19,27 +20,26 @@ import type { SetDoc } from '../../domain/set';
 import type { SetProjection } from '../../domain/setProjection';
 import { alsFileName, writeAls } from '../../export/als';
 import { type BounceRange, bounceChannels, bounceFileName, bounceRange, renderBounce } from '../../export/bounce';
-import { type ExportProblem, problemLabel } from '../../export/checks';
+import type { ExportProblem } from '../../export/checks';
 import { DEFAULT_STEM_PATTERN, STEM_NAME_PRESETS, safeFileName, setNameValues, stemFileNames, stemsZipName } from '../../export/fileNames';
 import { type RenderOptions, wavBytes, wavFrames } from '../../export/render';
 import { renderStems, stemRange } from '../../export/stems';
 import type { BitDepth } from '../../export/wav';
 import type { ZipInput } from '../../export/zip';
+import { formatNumber, t } from '../../i18n';
+import { errorText, problemText } from '../../i18n/text';
 import type { Field, PromptSpec } from '../Dialog';
 import { download } from '../files';
 
 const SAMPLE_RATES = [44100, 48000] as const;
 
-const FORMAT_FIELDS: Field[] = [
-  { key: 'rate', label: 'Sample Rate:', kind: 'select', value: '48000', options: SAMPLE_RATES.map((r) => ({ value: String(r), label: `${r / 1000} kHz` })) },
-  { key: 'depth', label: 'Bit Depth:', kind: 'select', value: '24', options: [16, 24].map((b) => ({ value: String(b), label: `${b}-bit` })) },
+/** Sample rate and bit depth, worded when a sheet opens. */
+const formatFields = (): Field[] => [
+  { key: 'rate', label: t('export.sampleRate'), kind: 'select', value: '48000', options: SAMPLE_RATES.map((r) => ({ value: String(r), label: t('export.kHz', { rate: formatNumber(r / 1000, 1) }) })) },
+  { key: 'depth', label: t('export.bitDepth'), kind: 'select', value: '24', options: [16, 24].map((b) => ({ value: String(b), label: t('export.bits', { bits: b }) })) },
 ];
 export type ExportKind = 'stems' | 'ableton';
 
-const TITLES: Record<ExportKind, string> = {
-  stems: 'Export All Tracks as Audio Files',
-  ableton: 'Export Project as Ableton Live Set',
-};
 
 const formatOf = (v: Record<string, string>): RenderOptions => ({ sampleRate: Number(v['rate']), bitDepth: Number(v['depth']) as BitDepth });
 
@@ -60,6 +60,8 @@ export function useAudioExport(params: {
   prompt: (spec: PromptSpec) => Promise<Record<string, string> | null>;
 }) {
   const [progress, setProgress] = useState<{ title: string; done: number } | null>(null);
+  // The progress panel re-renders in a new language; the sheets read `t` when they open.
+  useTranslation();
   const abort = useRef<AbortController | null>(null);
   const latest = useRef(params);
   latest.current = params;
@@ -69,7 +71,7 @@ export function useAudioExport(params: {
     const { set, problems, prompt } = latest.current;
     if (set.order.length === 0 || abort.current) return false;
     if (!problems.length) return true;
-    return !!(await prompt({ title: 'Warning', list: problems.map(problemLabel), fields: [], submitLabel: 'Export Anyway' }));
+    return !!(await prompt({ title: t('export.warning'), list: problems.map(problemText), fields: [], submitLabel: t('export.exportAnyway') }));
   };
 
   const run = async (title: string, failTitle: string, fileName: string, render: (onProgress: (done: number) => void, signal: AbortSignal) => Promise<Blob>) => {
@@ -80,7 +82,7 @@ export function useAudioExport(params: {
       download(await render((done) => setProgress({ title, done }), controller.signal), fileName);
     } catch (e) {
       if (!(e instanceof DOMException && e.name === 'AbortError')) {
-        await latest.current.prompt({ title: failTitle, message: e instanceof Error ? e.message : String(e), fields: [], submitLabel: 'OK' });
+        await latest.current.prompt({ title: failTitle, message: errorText(e), fields: [], submitLabel: t('common.ok') });
       }
     } finally {
       abort.current = null;
@@ -100,22 +102,22 @@ export function useAudioExport(params: {
         values,
       );
     const v = await prompt({
-      title: TITLES[kind],
-      submitLabel: 'Export',
+      title: kind === 'stems' ? t('export.title') : t('export.abletonTitle'),
+      submitLabel: t('common.export'),
       wide: true,
       fields: [
-        ...set.tracks.map((t, i) => ({ key: `track:${t.id}`, label: i === 0 ? 'Tracks:' : '', kind: 'checkbox' as const, value: true, text: t.name })),
-        ...FORMAT_FIELDS,
-        { key: 'mix', label: 'Mix:', kind: 'checkbox', value: true, text: 'Include Volume and Pan' },
+        ...set.tracks.map((track, i) => ({ key: `track:${track.id}`, label: i === 0 ? t('export.tracks') : '', kind: 'checkbox' as const, value: true, text: track.name })),
+        ...formatFields(),
+        { key: 'mix', label: t('export.mix'), kind: 'checkbox', value: true, text: t('export.includeMix') },
         {
           key: 'preset',
-          label: 'File Names:',
+          label: t('export.fileNames'),
           kind: 'select',
           value: DEFAULT_STEM_PATTERN,
           wide: true,
-          options: [...STEM_NAME_PRESETS.map((p) => ({ value: p.pattern, label: p.label })), { value: '', label: 'Custom' }],
+          options: [...STEM_NAME_PRESETS.map((p) => ({ value: p.pattern, label: t(`export.preset${p.id}`) })), { value: '', label: t('export.custom') }],
         },
-        { key: 'pattern', label: 'Pattern:', kind: 'text', value: DEFAULT_STEM_PATTERN },
+        { key: 'pattern', label: t('export.pattern'), kind: 'text', value: DEFAULT_STEM_PATTERN },
         { key: 'example', label: '', kind: 'computed', compute: (x) => fileNames(x)[0] ?? '' },
       ],
       // A preset fills in the pattern; a pattern typed by hand shows its preset, or Custom.
@@ -124,7 +126,7 @@ export function useAudioExport(params: {
         if (next['pattern'] !== prev['pattern']) return { ...next, preset: STEM_NAME_PRESETS.find((p) => p.pattern === next['pattern'])?.pattern ?? '' };
         return next;
       },
-      validate: (x) => (set.tracks.some((t) => x[`track:${t.id}`] === 'true') ? null : 'Choose at least one Track.'),
+      validate: (x) => (set.tracks.some((track) => x[`track:${track.id}`] === 'true') ? null : t('export.chooseTrack')),
     });
     if (!v) return;
     const withMix = v['mix'] === 'true';
@@ -137,7 +139,7 @@ export function useAudioExport(params: {
     // A Live Set carries the mix on its faders, so its stems are flat.
     const tracks = picked.map(({ track, fileName, volume, pan }) => ({ trackId: track.id, fileName, ...(kind === 'stems' ? { volume, pan } : { volume: 1, pan: 0 }) }));
     const zipName = kind === 'stems' ? stemsZipName(set.title) : `${safeFileName(set.title, 'Untitled Set')} Project.zip`;
-    await run('Exporting', 'Export Failed', zipName, async (onProgress, signal) => {
+    await run(t('export.exporting'), t('sheet.exportFailed'), zipName, async (onProgress, signal) => {
       const extras: ZipInput[] = [];
       if (kind === 'ableton') {
         const range = stemRange(plan);
@@ -168,21 +170,21 @@ export function useAudioExport(params: {
       return doc ? [{ songId, title: doc.song.title }] : [];
     });
     const v = await prompt({
-      title: 'Bounce',
-      submitLabel: 'Bounce',
+      title: t('export.bounce'),
+      submitLabel: t('export.bounce'),
       fields: [
         {
           key: 'range',
-          label: 'Range:',
+          label: t('export.range'),
           kind: 'select',
           value: cycle && cycleOn ? 'cycle' : 'set',
           options: [
-            { value: 'set', label: 'Entire Set' },
+            { value: 'set', label: t('export.entireSet') },
             ...songs.map((s) => ({ value: `song:${s.songId}`, label: s.title })),
-            ...(cycle ? [{ value: 'cycle', label: 'Cycle' }] : []),
+            ...(cycle ? [{ value: 'cycle', label: t('export.cycle') }] : []),
           ],
         },
-        ...FORMAT_FIELDS,
+        ...formatFields(),
       ],
     });
     if (!v) return;
@@ -194,7 +196,7 @@ export function useAudioExport(params: {
       set.tracks.map((t) => t.id),
       mix,
     );
-    await run('Bouncing', 'Bounce Failed', bounceFileName(song?.title ?? set.title), (onProgress, signal) =>
+    await run(t('export.bouncing'), t('export.bounceFailed'), bounceFileName(song?.title ?? set.title), (onProgress, signal) =>
       renderBounce({ plan, channels, master, range, recordings, loadSample, options: formatOf(v), onProgress, signal }),
     );
   }, []);
@@ -208,7 +210,7 @@ export function useAudioExport(params: {
           <div className="row">
             <span>{Math.round(progress.done * 100)}%</span>
             <button type="button" className="btn" onClick={() => abort.current?.abort()}>
-              Cancel
+              {t('common.cancel')}
             </button>
           </div>
         </div>

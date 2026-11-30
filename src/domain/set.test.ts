@@ -248,7 +248,7 @@ describe('Song boundaries', () => {
     expect(a.song.startBeat).toBe(20);
     expect(a.song.sections.map((s) => s.startBeat)).toEqual([20]);
     expect(a.arrangement.items).toHaveLength(1);
-    expect(h.notice).toBe('Song start moved · 1 arrangement item removed');
+    expect(h.notice).toEqual({ kind: 'songTrimmed', edge: 'start', itemsRemoved: 1 });
 
     h = run([{ type: 'song/trim', songId: 'A', edge: 'end', beat: 99, idSeed: 'u' }], h);
     expect(h.present.songs['A']!.song.endBeat).toBe(32); // clamped to the recording

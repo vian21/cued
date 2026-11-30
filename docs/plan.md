@@ -168,6 +168,7 @@ Each iteration ends with a prototype the client can try and give feedback on.
 6. **Portability**: `.cued` files to move Sets between computers.
    - Done (2026-11-27): File ▸ Export Project as ▸ .cued, Open… on the start screen, and dropping a `.cued` file on the window.
 7. **Transposition**: pick and test a pitch-shift library, then wire it into preview and export.
+8. **Languages** (#23): the UI in English and French with i18next and react-i18next (MIT). French browsers start in French, others in English; View ▸ Language switches at once and is remembered in this browser. Text lives in `src/i18n/en.ts` and `fr.ts` (same keys, checked by a test); the domain returns codes (`Notice`, `CuedError`, export problems) and `src/i18n/text.ts` words them. French terms are in CONTEXT.md.
 
 ## Open questions
 
