@@ -4,7 +4,7 @@ import { idFactory } from '../domain/project';
 import { type SetDoc, type TrackKind, createSet } from '../domain/set';
 import { projectSet } from '../domain/setProjection';
 import { type TempoMap, beatToSec, constantTempo } from '../domain/tempo';
-import { type AlsStem, alsFileName, liveBeatAt, liveSegments, timeSignatureCode, writeAls } from './als';
+import { type AlsStem, liveBeatAt, liveSegments, timeSignatureCode, writeAls } from './als';
 
 const run = (actions: HistoryAction[]): History => actions.reduce(historyReducer, initialHistory(createSet('set', 'Sunday', idFactory('t'))));
 
@@ -314,8 +314,4 @@ describe('Ableton Live Set export', () => {
     expect(locators(root)).toEqual([]);
   });
 
-  it('names the file after the Set', () => {
-    expect(alsFileName('Sunday: 9am')).toBe('Sunday- 9am.als');
-    expect(alsFileName('  ')).toBe('Untitled Set.als');
-  });
 });

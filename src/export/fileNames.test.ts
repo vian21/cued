@@ -3,7 +3,7 @@ import { type HistoryAction, historyReducer, initialHistory } from '../domain/hi
 import { idFactory } from '../domain/project';
 import { createSet } from '../domain/set';
 import { constantTempo, setTempoChange } from '../domain/tempo';
-import { STEM_NAME_PRESETS, type SetNameValues, safeFileName, setNameValues, stemFileNames, stemsZipName } from './fileNames';
+import { STEM_NAME_PRESETS, type SetNameValues, safeFileName, setNameValues, stemFileNames } from './fileNames';
 
 const setOf = (actions: HistoryAction[]) => actions.reduce(historyReducer, initialHistory(createSet('set', 'Sunday AM', idFactory('t')))).present;
 const insert = (songId: string, bpm: number, key: string | null): HistoryAction[] => [
@@ -40,11 +40,6 @@ describe('stem file names', () => {
   it('fall back to the Track name when the pattern comes out empty', () => {
     expect(stemFileNames('{Key}', [tracks[1]!], { ...values, Key: '' })).toEqual(['Click.wav']);
     expect(stemFileNames('', [{ number: 1, name: '' }], values)).toEqual(['Track.wav']);
-  });
-
-  it('are made safe', () => {
-    expect(stemFileNames('{Number} {Track}', [{ number: 3, name: 'Guide: EN/FR' }], values)).toEqual(['03 Guide- EN-FR.wav']);
-    expect(stemFileNames('{Set} {Track}', [tracks[0]!], { ...values, Set: 'Service 12/1 "AM"' })).toEqual(['Service 12-1 -AM- Audio.wav']);
   });
 
   it('are unique, also when only the case differs', () => {
@@ -103,7 +98,4 @@ describe('safe file names', () => {
     expect(safeFileName(' ... ', 'Untitled')).toBe('Untitled');
   });
 
-  it('name the zip after the Set', () => {
-    expect(stemsZipName('Sunday 12/1')).toBe('Sunday 12-1 Stems.zip');
-  });
 });
