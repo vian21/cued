@@ -1,24 +1,40 @@
 /**
- * Export All Tracks as Audio Files: the export sheet, a progress panel while
- * the stems render, and the zip download. Stems start at bar 1 and run to the
- * end of the Set; muted Tracks are exported too when they are chosen.
+ * Export All Tracks as Audio Files, and Export Project as Ableton Live Set:
+ * the export sheet, a progress panel while the stems render, and the zip
+ * download. Stems start at bar 1 and run to the end of the Set; muted Tracks
+ * are exported too when they are chosen.
+ *
+ * The Ableton Live Set zip holds the same stems and `<Set>.als` beside them.
+ * There, Include Volume and Pan sets Live's faders and pans, and the stems are
+ * rendered flat, so the mix stays adjustable in Live.
  */
 import { useCallback, useRef, useState } from 'react';
 import { audioContext } from '../../audio/context';
 import type { PlaybackPlan } from '../../audio/plan';
 import type { SetDoc } from '../../domain/set';
+import type { SetProjection } from '../../domain/setProjection';
+import { alsFileName, writeAls } from '../../export/als';
 import { type ExportProblem, problemLabel } from '../../export/checks';
-import { DEFAULT_STEM_PATTERN, STEM_NAME_PRESETS, setNameValues, stemFileNames, stemsZipName } from '../../export/fileNames';
-import { renderStems } from '../../export/stems';
+import { DEFAULT_STEM_PATTERN, STEM_NAME_PRESETS, safeFileName, setNameValues, stemFileNames, stemsZipName } from '../../export/fileNames';
+import { renderStems, stemBytes, stemFrames } from '../../export/stems';
 import type { BitDepth } from '../../export/wav';
+import type { ZipInput } from '../../export/zip';
 import type { PromptSpec } from '../Dialog';
 import { download } from '../files';
 import { mixOf, type ViewState } from './view';
 
 const SAMPLE_RATES = [44100, 48000] as const;
 
+export type ExportKind = 'stems' | 'ableton';
+
+const TITLES: Record<ExportKind, string> = {
+  stems: 'Export All Tracks as Audio Files',
+  ableton: 'Export Project as Ableton Live Set',
+};
+
 export function useStemExport(params: {
   set: SetDoc;
+  projection: SetProjection;
   /** The plan to the end of the Set. */
   plan: PlaybackPlan;
   recordings: ReadonlyMap<string, AudioBuffer>;
@@ -32,8 +48,8 @@ export function useStemExport(params: {
   const latest = useRef(params);
   latest.current = params;
 
-  const exportStems = useCallback(async () => {
-    const { set, plan, recordings, problems, mix, prompt } = latest.current;
+  const run = useCallback(async (kind: ExportKind) => {
+    const { set, projection, plan, recordings, problems, mix, prompt } = latest.current;
     if (set.order.length === 0 || abort.current) return;
     if (problems.length) {
       const go = await prompt({ title: 'Warning', list: problems.map(problemLabel), fields: [], submitLabel: 'Export Anyway' });
@@ -48,7 +64,7 @@ export function useStemExport(params: {
         values,
       );
     const v = await prompt({
-      title: 'Export All Tracks as Audio Files',
+      title: TITLES[kind],
       submitLabel: 'Export',
       wide: true,
       fields: [
@@ -77,26 +93,44 @@ export function useStemExport(params: {
     });
     if (!v) return;
     const withMix = v['mix'] === 'true';
+    const options = { sampleRate: Number(v['rate']), bitDepth: Number(v['depth']) as BitDepth };
     const names = fileNames(v);
-    const tracks = chosen(v).map(({ track }, i) => {
+    const picked = chosen(v).map(({ track }, i) => {
       const m = mixOf(mix, track);
-      return { id: track.id, fileName: names[i]!, volume: withMix ? m.volume : 1, pan: withMix ? m.pan : 0 };
+      return { track, fileName: names[i]!, volume: withMix ? m.volume : 1, pan: withMix ? m.pan : 0 };
     });
+    // A Live Set carries the mix on its faders, so its stems are flat.
+    const tracks = picked.map(({ track, fileName, volume, pan }) => ({ id: track.id, fileName, ...(kind === 'stems' ? { volume, pan } : { volume: 1, pan: 0 }) }));
 
     const controller = new AbortController();
     abort.current = controller;
     setProgress(0);
     try {
+      const extras: ZipInput[] = [];
+      if (kind === 'ableton') {
+        const stems = picked.map(({ track, fileName, volume, pan }) => ({
+          name: track.name,
+          kind: track.kind,
+          fileName,
+          frames: stemFrames(plan, options),
+          sampleRate: options.sampleRate,
+          fileSize: stemBytes(plan, options),
+          volume,
+          pan,
+        }));
+        extras.push({ name: alsFileName(set.title), data: await gzip(writeAls(set, projection, stems)) });
+      }
       const zip = await renderStems({
         plan,
         tracks,
         recordings,
         loadSample: loadSample,
-        options: { sampleRate: Number(v['rate']), bitDepth: Number(v['depth']) as BitDepth },
+        options,
+        extras,
         onProgress: setProgress,
         signal: controller.signal,
       });
-      download(zip, stemsZipName(set.title));
+      download(zip, kind === 'stems' ? stemsZipName(set.title) : `${safeFileName(set.title, 'Untitled Set')} Project.zip`);
     } catch (e) {
       if (!(e instanceof DOMException && e.name === 'AbortError')) {
         await prompt({ title: 'Export Failed', message: e instanceof Error ? e.message : String(e), fields: [], submitLabel: 'OK' });
@@ -123,7 +157,14 @@ export function useStemExport(params: {
       </div>
     );
 
-  return { exportStems, exporting: progress !== null, element };
+  const exportStems = useCallback(() => run('stems'), [run]);
+  const exportAbleton = useCallback(() => run('ableton'), [run]);
+  return { exportStems, exportAbleton, exporting: progress !== null, element };
+}
+
+/** A Live Set is gzipped XML; the browser's CompressionStream does the gzip. */
+function gzip(text: string): Promise<Blob> {
+  return new Response(new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'))).blob();
 }
 
 const samples = new Map<string, Promise<AudioBuffer | null>>();

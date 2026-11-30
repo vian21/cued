@@ -21,7 +21,14 @@ export function AreaBar() {
         entries={() => [
           { label: 'Insert Audio File…', shortcut: '⇧⌘I', onSelect: () => void cmd.insertAudio(cmd.insertIndexAt(ws.playheadBeat)) },
           { kind: 'separator' },
-          { kind: 'submenu', label: 'Export Project as', entries: [{ label: '.cued', onSelect: () => void cmd.exportCued() }] },
+          {
+            kind: 'submenu',
+            label: 'Export Project as',
+            entries: [
+              { label: '.cued', onSelect: () => void cmd.exportCued() },
+              { label: 'Ableton Live Set (.als)…', disabled: ws.set.order.length === 0, onSelect: () => void ws.exportAbleton() },
+            ],
+          },
           { label: 'Export All Tracks as Audio Files…', shortcut: '⇧⌘E', disabled: ws.set.order.length === 0, onSelect: () => void ws.exportStems() },
         ]}
       />
