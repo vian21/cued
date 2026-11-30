@@ -39,13 +39,16 @@ type Values = Record<string, string>;
 
 interface Pending extends PromptSpec {
   resolve: (values: Values | null) => void;
+  id: number;
 }
 
 const DialogContext = createContext<((spec: PromptSpec) => Promise<Values | null>) | null>(null);
 
 export function DialogProvider({ children }: { children: ReactNode }) {
   const [pending, setPending] = useState<Pending | null>(null);
-  const prompt = useCallback((spec: PromptSpec) => new Promise<Values | null>((resolve) => setPending({ ...spec, resolve })), []);
+  // Each sheet gets its own key, so a sheet opened straight after another starts from its own values.
+  const opened = useRef(0);
+  const prompt = useCallback((spec: PromptSpec) => new Promise<Values | null>((resolve) => setPending({ ...spec, resolve, id: ++opened.current })), []);
   const close = (values: Values | null) => {
     pending?.resolve(values);
     setPending(null);
@@ -53,7 +56,7 @@ export function DialogProvider({ children }: { children: ReactNode }) {
   return (
     <DialogContext.Provider value={prompt}>
       {children}
-      {pending && <Sheet spec={pending} onClose={close} />}
+      {pending && <Sheet key={pending.id} spec={pending} onClose={close} />}
     </DialogContext.Provider>
   );
 }
