@@ -9,7 +9,7 @@ This file is the glossary. Use these terms in code, UI copy, and docs. Product s
 ### Core Domain
 
 **Song**:
-One song in a Set, with musical metadata (BPM, key, time signature, Tempo Map), its Sections, and an Arrangement. A Song may have a recording, or none: a Song without one is created with a name and a length in bars, for arranging and singing along.
+One song in a Set, with musical metadata (BPM, key, time signature, Tempo Map), its Sections, and an Arrangement. A Song may have a recording, or none: a Song without one is created with a name and a length in bars, for arranging and singing along. Its length is the bars its Arrangement plays, repeats included; changing it (in Song Settings, or by dragging the Song's end) adds or removes unmarked bars at the end of the Arrangement, and never lengthens or cuts a marked Section.
 _Avoid_: Track, piece, file.
 
 **Set**:

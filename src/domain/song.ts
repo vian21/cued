@@ -10,7 +10,7 @@
  */
 import { type DroneRegion, clampDroneRegions, cutDroneRegions, refitDroneRegions } from './drone';
 import { type SectionType, defaultSectionName } from './sectionTypes';
-import { type TempoMap, type TempoSegment, beatToSec, secToBeat, segmentAt } from './tempo';
+import { type TempoMap, type TempoSegment, beatAfterBars, beatToSec, secToBeat, segmentAt } from './tempo';
 import { sameMeter } from './meter';
 
 export type SectionId = string;
@@ -319,6 +319,18 @@ export function rippleSectionEnd(song: Song, sectionId: SectionId, beat: number)
   const endBeat = song.endBeat + delta;
   const sections = song.sections.map((s, j) => (j > i ? { ...s, startBeat: s.startBeat + delta } : s));
   return { ...song, tempo, endBeat, durationSec: beatToSec(tempo, endBeat), sections };
+}
+
+/**
+ * Adds `bars` bars after the end of a Song without a recording, as a new
+ * unmarked Section, so the Sections before keep their length. Returns the Song
+ * unchanged if it has a recording or is already as long as it can be.
+ */
+export function appendUnmarked(song: Song, bars: number, newSectionId: SectionId): Song {
+  const end = Math.min(MAX_SONG_BEATS, beatAfterBars(song.tempo, song.endBeat, Math.round(bars)));
+  if (hasAudio(song) || end - song.endBeat < MIN_SECTION_BEATS) return song;
+  const sections = [...song.sections, { id: newSectionId, startBeat: song.endBeat, type: null, name: '' }];
+  return { ...song, endBeat: end, durationSec: beatToSec(song.tempo, end), sections };
 }
 
 function sectionIndexAtOrBefore(song: Song, beat: number): number {
