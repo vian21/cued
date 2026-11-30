@@ -31,7 +31,7 @@ export type DroneRegionPatch = Partial<Pick<DroneRegion, 'startBeat' | 'endBeat'
 export const DEFAULT_DRONE_REGION_ID = 'drone';
 
 /** A source-beat span heard on the output timeline, in a Drone root. */
-export interface DroneSpan {
+interface DroneSpan {
   regionId: string;
   startBeat: number;
   endBeat: number;

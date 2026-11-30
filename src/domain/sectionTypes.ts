@@ -1,4 +1,3 @@
-// fallow-ignore-file duplicate-export -- sectionTypeLabel here is the English label the Guide Vocal samples are named by; i18n/text.ts has the translated one.
 /** Musical categories of Sections. The labels match the Guide Vocal sample names. */
 export const SECTION_TYPES = [
   'intro',
@@ -50,7 +49,8 @@ const LABELS: Record<SectionType, string> = {
   outro: 'Outro',
 };
 
-export function sectionTypeLabel(type: SectionType): string {
+/** The English name of a Section Type, which its Guide Vocal sample is named by. The UI shows the translated label (i18n/text.ts). */
+export function sampleName(type: SectionType): string {
   return LABELS[type];
 }
 
