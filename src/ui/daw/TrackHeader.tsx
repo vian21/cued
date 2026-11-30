@@ -16,7 +16,7 @@ import { mixOf, trackRowStyle } from './view';
 import { useWorkspace } from './workspace';
 
 export const TRACK_COLORS: Record<TrackKind, string> = { audio: '#1f86d6', metronome: '#9c9c9c', guide: '#0fb57a', drone: '#8355dc' };
-export const TRACK_ICONS: Record<TrackKind, () => ReactNode> = { audio: Icon.wave, metronome: Icon.metronome, guide: Icon.voice, drone: Icon.drone };
+const TRACK_ICONS: Record<TrackKind, () => ReactNode> = { audio: Icon.wave, metronome: Icon.metronome, guide: Icon.voice, drone: Icon.drone };
 
 export function TrackHeader({ track, onGrab, dragging }: { track: Track; onGrab: (e: React.PointerEvent, track: Track) => void; dragging: boolean }) {
   const ws = useWorkspace();

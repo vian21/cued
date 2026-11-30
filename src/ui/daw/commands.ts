@@ -46,7 +46,7 @@ let taps: number[] = [];
 let tapRun = '';
 
 /** m:ss */
-export function formatDuration(sec: number): string {
+function formatDuration(sec: number): string {
   if (!Number.isFinite(sec) || sec < 0) return '–';
   const total = Math.round(sec);
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;

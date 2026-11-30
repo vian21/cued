@@ -2,7 +2,7 @@
 import { type Action, type Notice, reduce } from './project';
 import type { SetDoc } from './set';
 
-export const HISTORY_LIMIT = 200;
+const HISTORY_LIMIT = 200;
 
 export interface History {
   past: readonly SetDoc[];

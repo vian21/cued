@@ -8,7 +8,7 @@ import { type SectionType, sectionTypeLabel } from './sectionTypes';
 export const sampleKey = (name: string): string =>
   name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
-export type SampleMatch = { key: string; match: 'name' | 'type' } | null;
+type SampleMatch = { key: string; match: 'name' | 'type' } | null;
 
 export function resolveSectionSample(name: string, type: SectionType | null, available: ReadonlySet<string>): SampleMatch {
   const byName = sampleKey(name);

@@ -20,7 +20,7 @@ import { type Song, getSection } from './song';
 import { barPulses } from './meter';
 import { type TempoMap, barLines, barStartAtOrBefore, segmentAt } from './tempo';
 
-export type GuideSample =
+type GuideSample =
   | { kind: 'section'; name: string; type: SectionType }
   /** A Section name sample by its library key, placed by hand. */
   | { kind: 'name'; key: string }
@@ -94,7 +94,7 @@ function cueSample(kind: CueKind, key: string): GuideSample {
  * The clicks in [from, to): every pulse of every bar (tuplet pulses included),
  * accented or plain by the meter there; silent pulses have none.
  */
-export function clicksIn(tempo: TempoMap, from: number, to: number): { outBeat: number; accent: boolean }[] {
+function clicksIn(tempo: TempoMap, from: number, to: number): { outBeat: number; accent: boolean }[] {
   const clicks: { outBeat: number; accent: boolean }[] = [];
   for (const bar of barLines(tempo, barStartAtOrBefore(tempo, from), to)) {
     for (const p of barPulses(segmentAt(tempo, bar))) {

@@ -24,9 +24,9 @@ export interface SongSpan {
   local: Projection;
 }
 
-export type SetPlacement = Placement & { songId: string };
-export type SetCountIn = CountIn & { songId: string };
-export type SetCue = ProjectedCue & { songId: string };
+type SetPlacement = Placement & { songId: string };
+type SetCountIn = CountIn & { songId: string };
+type SetCue = ProjectedCue & { songId: string };
 
 export interface SetProjection {
   songs: SongSpan[];
@@ -104,7 +104,7 @@ export function songSpan(sp: SetProjection, songId: string): SongSpan | null {
 }
 
 /** The placement playing at an output beat, if any. */
-export function placementAt(sp: SetProjection, outBeat: number): SetPlacement | undefined {
+function placementAt(sp: SetProjection, outBeat: number): SetPlacement | undefined {
   return sp.placements.find((p) => outBeat >= p.outStartBeat && outBeat < p.outStartBeat + p.lengthBeats);
 }
 

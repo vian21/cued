@@ -14,7 +14,7 @@ import { type SectionId, type Song, getSection, sectionRange } from './song';
 import { type MeterFields, sameMeter } from './meter';
 import { type TempoMap, type TempoSegment, barLines, barStartAtOrBefore, segmentAt } from './tempo';
 
-export type PlacementKind = 'pre-roll' | 'audio' | 'extension';
+type PlacementKind = 'pre-roll' | 'audio' | 'extension';
 
 export interface Placement {
   kind: PlacementKind;

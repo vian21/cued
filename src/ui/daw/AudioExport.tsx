@@ -38,7 +38,7 @@ const formatFields = (): Field[] => [
   { key: 'rate', label: t('export.sampleRate'), kind: 'select', value: '48000', options: SAMPLE_RATES.map((r) => ({ value: String(r), label: t('export.kHz', { rate: formatNumber(r / 1000, 1) }) })) },
   { key: 'depth', label: t('export.bitDepth'), kind: 'select', value: '24', options: [16, 24].map((b) => ({ value: String(b), label: t('export.bits', { bits: b }) })) },
 ];
-export type ExportKind = 'stems' | 'ableton';
+type ExportKind = 'stems' | 'ableton';
 
 
 const formatOf = (v: Record<string, string>): RenderOptions => ({ sampleRate: Number(v['rate']), bitDepth: Number(v['depth']) as BitDepth });

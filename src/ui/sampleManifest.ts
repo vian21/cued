@@ -1,7 +1,7 @@
 /** Loads public/samples/manifest.json (written by scripts/import-samples.mjs). */
 import { useEffect, useState } from 'react';
 
-export interface GuideLanguage {
+interface GuideLanguage {
   label: string;
   sections: Record<string, string>;
   counts: Record<string, string>;

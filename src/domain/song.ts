@@ -20,7 +20,7 @@ export type SectionId = string;
  * named yet. A new Song is one unmarked Section; the user marks Sections in it
  * (Intro, Verse, ...). Unmarked Sections have no marker and no Count-In.
  */
-export interface Section {
+interface Section {
   id: SectionId;
   startBeat: number;
   type: SectionType | null;
@@ -57,13 +57,13 @@ export interface Song {
   droneRegions?: readonly DroneRegion[];
 }
 
-export const MIN_SECTION_BEATS = 1;
+const MIN_SECTION_BEATS = 1;
 /** Longest Song without a recording: 999 bars of 16. */
 export const MAX_SONG_BEATS = 999 * 16;
 
 export const hasAudio = (song: Song): song is Song & { audioId: string } => song.audioId !== null;
 
-export function songBounds(tempo: TempoMap, durationSec: number): { startBeat: number; endBeat: number } {
+function songBounds(tempo: TempoMap, durationSec: number): { startBeat: number; endBeat: number } {
   const startBeat = Math.floor(secToBeat(tempo, 0) + 1e-6);
   const endBeat = Math.max(startBeat + MIN_SECTION_BEATS, Math.ceil(secToBeat(tempo, durationSec) - 1e-6));
   return { startBeat, endBeat };
@@ -140,7 +140,7 @@ export function sectionIndexAt(song: Song, beat: number): number {
   return found;
 }
 
-export interface SplitResult {
+interface SplitResult {
   song: Song;
   /** The split Section keeps its id as the left half. */
   leftId: SectionId;
@@ -175,7 +175,7 @@ export function moveCut(song: Song, sectionId: SectionId, beat: number): Song {
   return { ...song, sections };
 }
 
-export interface MergeResult {
+interface MergeResult {
   song: Song;
   /** The earlier Section survives and covers both ranges. */
   keptId: SectionId;
@@ -244,7 +244,7 @@ export function setSongTempo(song: Song, tempo: TempoMap): { song: Song; merges:
 }
 
 /** The whole-beat range Song boundaries must stay inside: the recording, or bar 1 to MAX_SONG_BEATS without one. */
-export function audioBounds(song: Song): { startBeat: number; endBeat: number } {
+function audioBounds(song: Song): { startBeat: number; endBeat: number } {
   return hasAudio(song) ? songBounds(song.tempo, song.durationSec) : { startBeat: 0, endBeat: MAX_SONG_BEATS };
 }
 

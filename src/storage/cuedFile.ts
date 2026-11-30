@@ -15,10 +15,10 @@ import { safeFileName } from '../export/fileNames';
 import { type ZipFile, buildZip, readZip } from '../export/zip';
 
 export const CUED_EXTENSION = '.cued';
-export const CUED_VERSION = 1;
+const CUED_VERSION = 1;
 const AUDIO_DIR = 'audio/';
 
-export interface CuedContents {
+interface CuedContents {
   doc: SetDoc;
   /** The saved view, or null. */
   view: unknown;

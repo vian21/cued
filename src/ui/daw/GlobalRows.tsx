@@ -28,7 +28,7 @@ import { capturePointer, createDoubleClick } from './pointer';
 import { TempoPopover } from './TempoPopover';
 import { useGeometry, useWorkspace } from './workspace';
 
-export const TEMPO_ROW_HEIGHT = 56;
+const TEMPO_ROW_HEIGHT = 56;
 const PAD = 7;
 
 export function GlobalRowHeaders() {

@@ -13,11 +13,11 @@
 import { MetricTree, createTreeFromMts } from './metr';
 
 /** How the click plays a pulse: the accent sample, the beat sample, or nothing. */
-export type Accent = 'strong' | 'normal' | 'off';
+type Accent = 'strong' | 'normal' | 'off';
 
-export const BEAT_UNITS = [1, 2, 4, 8, 16, 32] as const;
+const BEAT_UNITS = [1, 2, 4, 8, 16, 32] as const;
 export const MAX_BEATS = 32;
-export const MAX_PULSES = 32;
+const MAX_PULSES = 32;
 
 /** The meter fields a Tempo Map segment may carry. */
 export interface MeterFields {
@@ -35,7 +35,7 @@ export interface MeterFields {
   part?: { of: number; from: number };
 }
 
-export interface ParsedSignature {
+interface ParsedSignature {
   beatsPerBar: number;
   beatUnit: number;
   /** The metr shorthand of the bar, unless it is a plain number of beats. */
@@ -99,7 +99,7 @@ function groupStartsOf(root: MetricTree): number[] {
 }
 
 /** The pulses and groups of a whole bar of this meter; one group of whole beats without a grouping. */
-export function meterOf(meter: Pick<MeterFields, 'beatsPerBar' | 'grouping' | 'part'>): { pulses: number[]; groupStarts: number[] } {
+function meterOf(meter: Pick<MeterFields, 'beatsPerBar' | 'grouping' | 'part'>): { pulses: number[]; groupStarts: number[] } {
   const beats = meter.part?.of ?? meter.beatsPerBar;
   const tree = treeOf(meter.grouping ?? String(beats)) ?? treeOf(String(beats))!;
   return { pulses: pulsesOf(tree, beats), groupStarts: groupStartsOf(tree) };
@@ -168,10 +168,10 @@ export const sameMeter = (a: MeterFields, b: MeterFields): boolean =>
   a.part?.from === b.part?.from &&
   (a.accents && b.accents ? sameAccents(a.accents, b.accents) : !a.accents && !b.accents);
 
-export const sameAccents = (a: readonly Accent[], b: readonly Accent[]): boolean => a.length === b.length && a.every((x, i) => x === b[i]);
+const sameAccents = (a: readonly Accent[], b: readonly Accent[]): boolean => a.length === b.length && a.every((x, i) => x === b[i]);
 
 /** Accents as compact text, one character per pulse: `x` strong, `.` normal, `-` off. */
-export const ACCENT_CHARS: Record<Accent, string> = { strong: 'x', normal: '.', off: '-' };
+const ACCENT_CHARS: Record<Accent, string> = { strong: 'x', normal: '.', off: '-' };
 export const accentsText = (accents: readonly Accent[]): string => accents.map((a) => ACCENT_CHARS[a]).join('');
 export const parseAccents = (text: string): Accent[] => [...text].map((c): Accent => (c === 'x' ? 'strong' : c === '-' ? 'off' : 'normal'));
 /** Clicking a pulse cycles plain → accented → silent. */

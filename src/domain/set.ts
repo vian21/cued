@@ -23,7 +23,7 @@ export interface Gap {
   value: number;
 }
 
-export interface SetEntry {
+interface SetEntry {
   songId: string;
   /** Ignored for the first Song. */
   gapBefore: Gap;
@@ -78,7 +78,7 @@ export const DEFAULT_SET_TEMPO: SetTempo = { bpm: 120, beatsPerBar: 4 };
 export const MAX_GAP_BARS = 32;
 export const MAX_GAP_SEC = 120;
 
-export const TRACK_LABELS: Record<TrackKind, string> = {
+const TRACK_LABELS: Record<TrackKind, string> = {
   audio: 'Audio',
   metronome: 'Click',
   guide: 'Guide Vocal',

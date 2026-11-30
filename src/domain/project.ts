@@ -57,7 +57,7 @@ import { type TempoMap, barBeatAt, beatAfterBars, beatAtBar } from './tempo';
 
 export type { SongDoc } from './set';
 
-export type SetAction =
+type SetAction =
   | { type: 'set/rename'; title: string }
   | { type: 'set/setDefaultCountIn'; bars: CountInBars }
   | { type: 'set/setTempo'; tempo: SetTempo }
@@ -94,7 +94,7 @@ export type SetAction =
   | { type: 'track/move'; trackId: string; toIndex: number }
   | { type: 'track/update'; trackId: string; patch: TrackPatch };
 
-export type SongAction =
+type SongAction =
   | { type: 'song/rename'; songId: string; title: string }
   | { type: 'song/setTempo'; songId: string; tempo: TempoMap }
   | { type: 'song/setKey'; songId: string; key: string | null }
@@ -166,7 +166,7 @@ export type Notice =
   | { kind: 'undone' }
   | { kind: 'redone' };
 
-export interface ReduceResult {
+interface ReduceResult {
   state: SetDoc;
   notice: Notice | null;
 }

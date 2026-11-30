@@ -19,7 +19,7 @@ export interface SampleLibrary {
 }
 
 /** A stretch of one Song's recording on its Audio Track. */
-export interface PlanSlice {
+interface PlanSlice {
   trackId: string;
   /** Recording to play, as stored in the audio library. */
   audioId: string;
@@ -32,7 +32,7 @@ export interface PlanHit {
   atSec: number;
   url: string;
 }
-export interface PlanDrone {
+interface PlanDrone {
   trackId: string;
   startSec: number;
   endSec: number;

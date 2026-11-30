@@ -16,7 +16,7 @@ export type CountInBars = 0 | 1 | 2;
 /** What a cue says: a Dynamic Cue ("All in"), a spoken Section name ("Chorus"), or a count ("3"). */
 export type CueKind = 'cue' | 'name' | 'count';
 
-export interface ItemCue {
+interface ItemCue {
   id: string;
   /** Sample key in the Guide Vocal library: a Dynamic Cue key ("all-in"), a Section name key ("chorus"), or a count ("3"). */
   cue: string;
@@ -46,8 +46,8 @@ export interface Arrangement {
   defaultCountInBars: CountInBars;
 }
 
-export const MAX_REPEATS = 16;
-export const MAX_EXTENSION_BARS = 64;
+const MAX_REPEATS = 16;
+const MAX_EXTENSION_BARS = 64;
 
 export function emptyArrangement(): Arrangement {
   return { items: [], defaultCountInBars: 1 };
@@ -116,7 +116,7 @@ export function setDefaultCountIn(arrangement: Arrangement, bars: CountInBars): 
 // Each rule keeps what the listener hears as close as possible to before.
 // ---------------------------------------------------------------------------
 
-export interface RepairResult {
+interface RepairResult {
   arrangement: Arrangement;
   /** Number of Arrangement Items that changed. */
   changed: number;
