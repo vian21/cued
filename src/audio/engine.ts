@@ -6,6 +6,7 @@
  * so timing is sample-accurate. With Cycle on, the next pass is scheduled about
  * a second before the current one ends, so the loop is seamless.
  */
+// fallow-ignore-file unused-class-member -- useTransport calls the members through a useRef, which fallow does not follow.
 import { audioContext } from './context';
 import { type LaneMix, audibleVolume, panOf } from './mix';
 import type { PlanHit, PlaybackPlan } from './plan';
