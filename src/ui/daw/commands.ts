@@ -233,14 +233,14 @@ export function commands(ws: Workspace) {
     },
 
     // ---- File ------------------------------------------------------------------
-    /** Save a Copy: the Set, its view, and its recordings as a .cued file. */
-    saveCopy: async () => {
+    /** Export as .cued: the Set, its view, and its recordings in one file. */
+    exportCued: async () => {
       try {
         const blobs = await Promise.all(audioIdsOf(set).map(async (id) => [id, await getAudio(id)] as const));
         const audio = new Map(blobs.flatMap(([id, blob]) => (blob ? [[id, blob] as const] : [])));
         download(await packSet({ doc: set, view: savedViewOf(view), audio }), cuedFileName(set.title));
       } catch (e) {
-        await prompt({ title: 'Save Failed', message: e instanceof Error ? e.message : String(e), fields: [], submitLabel: 'OK' });
+        await prompt({ title: 'Export Failed', message: e instanceof Error ? e.message : String(e), fields: [], submitLabel: 'OK' });
       }
     },
 

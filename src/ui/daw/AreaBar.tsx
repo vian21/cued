@@ -19,10 +19,9 @@ export function AreaBar() {
       <MenuTrigger
         label="File"
         entries={() => [
-          { label: 'Save a Copy…', onSelect: () => void cmd.saveCopy() },
-          { kind: 'separator' },
           { label: 'Insert Audio File…', shortcut: '⇧⌘I', onSelect: () => void cmd.insertAudio(cmd.insertIndexAt(ws.playheadBeat)) },
           { kind: 'separator' },
+          { kind: 'submenu', label: 'Export as', entries: [{ label: '.cued', onSelect: () => void cmd.exportCued() }] },
           { label: 'Export All Tracks as Audio Files…', shortcut: '⇧⌘E', disabled: ws.set.order.length === 0, onSelect: () => void ws.exportStems() },
         ]}
       />
