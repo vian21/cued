@@ -3,7 +3,7 @@
  * mix. This is session state, so it is not part of undo/redo; the parts worth
  * keeping (zoom, panels, mix) are saved per Set (see SAVED_VIEW_KEYS).
  */
-import type { LaneMix } from '../../audio/engine';
+import type { LaneMix } from '../../audio/mix';
 import type { Track, TrackKind } from '../../domain/set';
 
 export type Tool = 'pointer' | 'scissors';

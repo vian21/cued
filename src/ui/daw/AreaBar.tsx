@@ -30,6 +30,7 @@ export function AreaBar() {
             ],
           },
           { label: 'Export All Tracks as Audio Files…', shortcut: '⇧⌘E', disabled: ws.set.order.length === 0, onSelect: () => void ws.exportStems() },
+          { label: 'Bounce Set…', shortcut: '⌘B', disabled: ws.set.order.length === 0, onSelect: () => void ws.bounce() },
         ]}
       />
       <MenuTrigger
