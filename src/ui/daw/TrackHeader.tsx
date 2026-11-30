@@ -11,7 +11,7 @@ import { commands } from './commands';
 import { Icon } from './icons';
 import { useContextMenu } from './Menu';
 import { trackMenu } from './menus';
-import { capturePointer } from './pointer';
+import { capturePointer, dragPointer } from './pointer';
 import { mixOf, trackRowStyle } from './view';
 import { useWorkspace } from './workspace';
 
@@ -84,13 +84,7 @@ export function TrackHeader({ track, onGrab, dragging }: { track: Track; onGrab:
           capturePointer(el, e.pointerId);
           const startY = e.clientY;
           const start = el.parentElement!.offsetHeight;
-          const move = (ev: PointerEvent) => setView({ type: 'trackHeight', trackId: track.id, height: start + ev.clientY - startY });
-          const up = () => {
-            el.removeEventListener('pointermove', move);
-            el.removeEventListener('pointerup', up);
-          };
-          el.addEventListener('pointermove', move);
-          el.addEventListener('pointerup', up);
+          dragPointer((ev) => setView({ type: 'trackHeight', trackId: track.id, height: start + ev.clientY - startY }));
         }}
         onDoubleClick={() => setView({ type: 'trackHeight', trackId: track.id, height: null })}
       />
@@ -147,13 +141,7 @@ function PanKnob({ value, onChange, label }: { value: number; onChange: (v: numb
     capturePointer(el, e.pointerId);
     const startY = e.clientY;
     const start = value;
-    const move = (ev: PointerEvent) => onChange(Math.max(-1, Math.min(1, Math.round((start + (startY - ev.clientY) / 60) * 50) / 50)));
-    const up = () => {
-      el.removeEventListener('pointermove', move);
-      el.removeEventListener('pointerup', up);
-    };
-    el.addEventListener('pointermove', move);
-    el.addEventListener('pointerup', up);
+    dragPointer((ev) => onChange(Math.max(-1, Math.min(1, Math.round((start + (startY - ev.clientY) / 60) * 50) / 50))));
   };
   const text = value === 0 ? t('track.panCenter') : t(value < 0 ? 'track.panLeft' : 'track.panRight', { value: Math.round(Math.abs(value) * 100) });
   return (

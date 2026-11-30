@@ -24,6 +24,7 @@ import { newTrackEntries, timelineMenu } from './menus';
 import { Ruler } from './Ruler';
 import { SongRow } from './SongRow';
 import { TrackHeader } from './TrackHeader';
+import { dragPointer } from './pointer';
 import { HEADER_WIDTH, clampZoom } from './view';
 import { useGeometry, useWorkspace } from './workspace';
 
@@ -153,8 +154,6 @@ export function TracksArea() {
       setReorder({ trackId: track.id, lineY: reorderTarget(ev.clientY).lineY });
     };
     const up = (ev: PointerEvent) => {
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', up);
       setReorder(null);
       if (!active) return;
       const from = set.tracks.findIndex((t) => t.id === track.id);
@@ -162,8 +161,7 @@ export function TracksArea() {
       const to = index > from ? index - 1 : index;
       if (from >= 0 && to !== from) ws.dispatch({ type: 'track/move', trackId: track.id, toIndex: to });
     };
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', up);
+    dragPointer(move, up);
   };
 
   const resizeHeaders = (e: React.PointerEvent) => {
@@ -171,16 +169,11 @@ export function TracksArea() {
     e.preventDefault();
     const startX = e.clientX;
     const start = headersRef.current!.offsetWidth;
-    const move = (ev: PointerEvent) =>
-      setView({ type: 'set', patch: { headerWidth: Math.round(Math.min(HEADER_WIDTH.max, Math.max(HEADER_WIDTH.min, start + ev.clientX - startX))) } });
-    const up = () => {
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', up);
-      document.body.classList.remove('is-col-resizing');
-    };
     document.body.classList.add('is-col-resizing');
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', up);
+    dragPointer(
+      (ev) => setView({ type: 'set', patch: { headerWidth: Math.round(Math.min(HEADER_WIDTH.max, Math.max(HEADER_WIDTH.min, start + ev.clientX - startX))) } }),
+      () => document.body.classList.remove('is-col-resizing'),
+    );
   };
 
   const width = geo.x(timelineBeats);
