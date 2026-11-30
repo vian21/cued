@@ -7,7 +7,7 @@
 import type { PlaybackPlan } from '../audio/plan';
 import { type VoiceSource, planVoices, scheduleVoice } from '../audio/voices';
 import { type BitDepth, encodePcm, wavHeader } from './wav';
-import { MAX_ZIP_BYTES, type ZipEntry, buildZip, crc32 } from './zip';
+import { type ZipInput, buildZip } from './zip';
 
 export interface StemTrack {
   id: string;
@@ -33,10 +33,13 @@ export function stemFileName(index: number, name: string): string {
   return `${String(index + 1).padStart(2, '0')} ${safe}.wav`;
 }
 
-/** Bytes the zip will take, to refuse an export that is too large before rendering. */
-export function stemsSize(plan: PlaybackPlan, trackCount: number, options: StemOptions): number {
+/** A WAV file stores its size in 32 bits, so one stem stays under 4 GB. */
+const MAX_WAV_BYTES = 0xffffffff;
+
+/** Bytes of one stem, to refuse an export that is too long before rendering. */
+export function stemBytes(plan: PlaybackPlan, options: StemOptions): number {
   const frames = Math.ceil((plan.durationSec + TAIL_SEC) * options.sampleRate);
-  return trackCount * (44 + 30 + 46 + 40 + frames * CHANNELS * (options.bitDepth / 8)) + 22;
+  return 44 + frames * CHANNELS * (options.bitDepth / 8);
 }
 
 export async function renderStems(params: {
@@ -50,7 +53,7 @@ export async function renderStems(params: {
   signal?: AbortSignal;
 }): Promise<Blob> {
   const { plan, tracks, recordings, options, onProgress, signal } = params;
-  if (stemsSize(plan, tracks.length, options) > MAX_ZIP_BYTES) throw new Error('The Set is too long to export these Tracks in one file.');
+  if (stemBytes(plan, options) > MAX_WAV_BYTES) throw new Error('The Set is too long to export as WAV.');
 
   const urls = [...new Set([...plan.hits.map((h) => h.url), ...plan.drones.map((d) => d.url)])];
   const samples = new Map(await Promise.all(urls.map(async (u) => [u, await params.loadSample(u)] as const)));
@@ -61,13 +64,12 @@ export async function renderStems(params: {
   const frames = Math.ceil((plan.durationSec + TAIL_SEC) * sr);
   const windowFrames = WINDOW_SEC * sr;
   const windows = Math.ceil(frames / windowFrames);
-  const entries: ZipEntry[] = [];
+  const entries: ZipInput[] = [];
 
   for (const [index, track] of tracks.entries()) {
     const own = voices.filter((v) => v.trackId === track.id);
     const header = wavHeader(frames, CHANNELS, sr, options.bitDepth);
     const parts: BlobPart[] = [header];
-    let crc = crc32(header);
     for (let w = 0; w < windows; w++) {
       if (signal?.aborted) throw new DOMException('Export cancelled', 'AbortError');
       const start = w * windowFrames;
@@ -89,11 +91,10 @@ export async function renderStems(params: {
         const rendered = await ctx.startRendering();
         pcm = encodePcm(Array.from({ length: CHANNELS }, (_, c) => rendered.getChannelData(c)), options.bitDepth);
       }
-      crc = crc32(pcm, crc);
       parts.push(new Blob([pcm]));
       onProgress?.((index + (w + 1) / windows) / tracks.length);
     }
-    entries.push({ name: stemFileName(index, track.name), parts, size: header.length + frames * CHANNELS * (options.bitDepth / 8), crc });
+    entries.push({ name: stemFileName(index, track.name), data: new Blob(parts) });
   }
   return buildZip(entries);
 }

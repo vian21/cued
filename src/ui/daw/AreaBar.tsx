@@ -1,4 +1,4 @@
-/** Tracks area menu bar: Edit, Functions, Track, View menus; tools; Snap; Catch; zoom. */
+/** Tracks area menu bar: File, Edit, Track, Functions, View menus; tools; Snap; Catch; zoom. */
 import { commands } from './commands';
 import { Icon } from './icons';
 import { MenuTrigger } from './Menu';
@@ -21,6 +21,7 @@ export function AreaBar() {
         entries={() => [
           { label: 'Insert Audio File…', shortcut: '⇧⌘I', onSelect: () => void cmd.insertAudio(cmd.insertIndexAt(ws.playheadBeat)) },
           { kind: 'separator' },
+          { kind: 'submenu', label: 'Export Project as', entries: [{ label: '.cued', onSelect: () => void cmd.exportCued() }] },
           { label: 'Export All Tracks as Audio Files…', shortcut: '⇧⌘E', disabled: ws.set.order.length === 0, onSelect: () => void ws.exportStems() },
         ]}
       />

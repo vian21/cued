@@ -24,7 +24,7 @@ import { ControlBar } from './ControlBar';
 import { RightPanel } from './RightPanel';
 import { useStemExport } from './StemExport';
 import { TracksArea } from './TracksArea';
-import { SAVED_VIEW_KEYS, type SavedView, initialView, mixOf, viewReducer } from './view';
+import { type SavedView, initialView, mixOf, savedViewOf, viewReducer } from './view';
 import { type Workspace, WorkspaceContext } from './workspace';
 
 const TAIL_BARS = 32;
@@ -49,7 +49,7 @@ export function DawWindow({ onClose }: { onClose: () => void }) {
       .then((saved) => saved && setView({ type: 'set', patch: saved }))
       .finally(() => setViewLoaded(true));
   }, [set.id]);
-  const saved = useMemo(() => Object.fromEntries(SAVED_VIEW_KEYS.map((k) => [k, view[k]])) as SavedView, [view]);
+  const saved = useMemo(() => savedViewOf(view), [view]);
   useEffect(() => {
     if (!viewLoaded) return;
     const t = setTimeout(() => void saveView(set.id, saved).catch(() => undefined), 600);

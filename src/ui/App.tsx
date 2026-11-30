@@ -1,26 +1,56 @@
 /** App shell: the start screen, then the main window for the open Set. */
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { SetDoc } from '../domain/set';
-import { pruneAudio, saveSet } from '../storage/db';
+import { asNewSet, isCuedFile, unpackSet } from '../storage/cuedFile';
+import { pruneAudio, saveSet, storeSet } from '../storage/db';
 import { ensureAudio } from './audioLibrary';
 import { DawWindow } from './daw/DawWindow';
-import { DialogProvider } from './Dialog';
+import { savedViewOf } from './daw/view';
+import { DialogProvider, useDialog } from './Dialog';
 import { StartScreen } from './StartScreen';
-import { ProjectProvider } from './store';
+import { ProjectProvider, newId } from './store';
 import { Toast } from './Toast';
 
 export function App() {
-  const [open, setOpen] = useState<SetDoc | null>(null);
+  return (
+    <DialogProvider>
+      <Shell />
+    </DialogProvider>
+  );
+}
 
-  const openSet = async (doc: SetDoc, isNew: boolean) => {
+function Shell() {
+  const [open, setOpen] = useState<SetDoc | null>(null);
+  const [opening, setOpening] = useState(false);
+  const { prompt } = useDialog();
+
+  const openSet = useCallback(async (doc: SetDoc, isNew: boolean) => {
     if (isNew) await saveSet(doc);
     else void pruneAudio(doc);
     for (const { song } of Object.values(doc.songs)) void ensureAudio(song);
     setOpen(doc);
-  };
+  }, []);
+
+  /** Opens a .cued file as a new Set, so it never replaces one already on this computer. */
+  const openFile = useCallback(
+    async (file: File) => {
+      setOpening(true);
+      try {
+        const { doc, view, audio } = asNewSet(await unpackSet(file), newId);
+        await storeSet(doc, view === null ? null : savedViewOf(view as object), audio);
+        await openSet(doc, false);
+      } catch (e) {
+        await prompt({ title: 'Open Failed', message: e instanceof Error ? e.message : String(e), fields: [], submitLabel: 'OK' });
+      } finally {
+        setOpening(false);
+      }
+    },
+    [openSet, prompt],
+  );
+  useCuedFileDrop(opening ? null : openFile);
 
   return (
-    <DialogProvider>
+    <>
       {open ? (
         // key: a fresh history, view, and transport per Set.
         <ProjectProvider key={open.id} initial={open}>
@@ -28,8 +58,41 @@ export function App() {
           <Toast />
         </ProjectProvider>
       ) : (
-        <StartScreen onOpen={(doc, isNew) => void openSet(doc, isNew)} />
+        <StartScreen onOpen={(doc, isNew) => void openSet(doc, isNew)} onOpenFile={(file) => void openFile(file)} />
       )}
-    </DialogProvider>
+      {opening && (
+        <div className="importing" role="status">
+          Opening…
+        </div>
+      )}
+    </>
   );
+}
+
+/**
+ * A .cued file dropped anywhere in the window opens. Other files dropped
+ * outside a drop target are ignored rather than opened by the browser, which
+ * would leave the app.
+ */
+function useCuedFileDrop(onFile: ((file: File) => void) | null) {
+  const latest = useRef(onFile);
+  latest.current = onFile;
+  useEffect(() => {
+    const hasFiles = (e: DragEvent) => !!e.dataTransfer?.types.includes('Files');
+    const onDragOver = (e: DragEvent) => {
+      if (hasFiles(e)) e.preventDefault();
+    };
+    const onDrop = (e: DragEvent) => {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      const file = Array.from(e.dataTransfer?.files ?? []).find(isCuedFile);
+      if (file) latest.current?.(file);
+    };
+    window.addEventListener('dragover', onDragOver);
+    window.addEventListener('drop', onDrop);
+    return () => {
+      window.removeEventListener('dragover', onDragOver);
+      window.removeEventListener('drop', onDrop);
+    };
+  }, []);
 }

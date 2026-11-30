@@ -88,12 +88,12 @@ Cued applies these rules automatically. Each edit can be undone, and a toast say
 ### Export
 - **Output:** a zip containing (a) one full-length WAV stem per selected Track Lane, starting at bar 1, (b) an Ableton Live `.als` project with those stems, the tempo map, and Section locators, and (c) a Standard MIDI file with tempo and markers, for importing into Logic or any other DAW (ADR 0003).
 - **Track choice:** a checkbox for each Track, all ticked by default. It is separate from preview mute/solo.
-- **Before export, Cued checks for** (`src/export/checks.ts`, built 2026-11-27): Songs with no marked Sections and recordings that are not loaded. All problems are listed in one Warning sheet ("Song 2 · No Sections", "Song 1 · Missing Recording") with Cancel and Export Anyway; there is no sheet when there are none. The renderer refuses a zip over 4 GB.
-- **Stems (built 2026-11-27):** File ▸ Export All Tracks as Audio Files… (⇧⌘E). One stereo WAV per chosen Track, 44.1 or 48 kHz, 16 or 24-bit, all from bar 1 to the end of the Set plus 2 s, with the Track's volume and pan unless turned off. Rendered in 30 s windows on an OfflineAudioContext from the same voices as preview (`src/audio/voices.ts`), streamed into a stored zip of Blob parts (no ZIP64, so under 4 GB).
+- **Before export, Cued checks for** (`src/export/checks.ts`, built 2026-11-27): Songs with no marked Sections and recordings that are not loaded. All problems are listed in one Warning sheet ("Song 2 · No Sections", "Song 1 · Missing Recording") with Cancel and Export Anyway; there is no sheet when there are none. The renderer refuses a stem over 4 GB, the most a WAV file can hold.
+- **Stems (built 2026-11-27):** File ▸ Export All Tracks as Audio Files… (⇧⌘E). One stereo WAV per chosen Track, 44.1 or 48 kHz, 16 or 24-bit, all from bar 1 to the end of the Set plus 2 s, with the Track's volume and pan unless turned off. Rendered in 30 s windows on an OfflineAudioContext from the same voices as preview (`src/audio/voices.ts`), stored in a zip written by zip.js (BSD-3-Clause), which switches to ZIP64 past 4 GB.
 
 ### Persistence and privacy
 - IndexedDB autosaves each Set about half a second after every change (the control bar shows Saved / Saving… / Not saved). The original audio files are stored as Blobs and decoded when the Set opens; window state (zoom, panels, mix) is saved per Set.
-- `.cued` files (a zip of the Set JSON plus audio) carry Sets between devices.
+- `.cued` files carry Sets between browsers and computers: File ▸ Export Project as ▸ .cued downloads a stored zip of `set.json` (the format, its version, and the Set), `view.json` (the saved view), and `audio/<audioId>` for each recording the Set uses. Open… on the start screen, or dropping a `.cued` file on the window, opens it as a new Set (new Set and audio ids), so it never replaces a Set already on the computer.
 - Audio never leaves the device.
 - Offline: after one visit the app opens and plays with no network. A service worker (production builds only) precaches the app shell, caches the whole sample pack in the background (about 56 MB, so keys, click sounds, and cues can change at a venue), and picks up a new deploy on the next load; a new sample pack re-downloads only the files that changed.
 
@@ -115,7 +115,7 @@ src/
   audio/       Web Audio adapters: decode, waveform peaks, preview engine, offline render, pitch shift
   analysis/    BPM/key/meter detection adapter (permissive licenses only, ADR 0004)
   export/      stems (WAV), Ableton .als writer, MIDI writer, zip packaging
-  storage/     IndexedDB autosave (sets, audio, views); .cued files later
+  storage/     IndexedDB autosave (sets, audio, views); .cued files
   offline/     service worker (app shell + sample cache), built by scripts/serviceWorkerPlugin.ts
   ui/          React components; holds only view state and calls domain actions
 ```
@@ -157,6 +157,7 @@ Each iteration ends with a prototype the client can try and give feedback on.
 5. **Export**: WAV stems, `.als`, MIDI, zip, and the pre-export checks. Check the result in Ableton and Logic.
    - Stems and zip done (2026-11-27); `.als`, MIDI (tempo + markers), and the remaining checks to come.
 6. **Portability**: `.cued` files to move Sets between computers.
+   - Done (2026-11-27): File ▸ Export Project as ▸ .cued, Open… on the start screen, and dropping a `.cued` file on the window.
 7. **Transposition**: pick and test a pitch-shift library, then wire it into preview and export.
 
 ## Open questions

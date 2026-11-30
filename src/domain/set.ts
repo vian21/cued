@@ -179,3 +179,8 @@ export function normalizeSet(doc: SetDoc): SetDoc {
   const key = saved.key ?? null;
   return tempo === doc.tempo && key === doc.key ? doc : { ...doc, tempo, key };
 }
+
+/** The recordings the Set's Songs use, each once (Songs split from one recording share it). */
+export function audioIdsOf(doc: SetDoc): string[] {
+  return [...new Set(Object.values(doc.songs).flatMap((d) => (d.song.audioId ? [d.song.audioId] : [])))];
+}
