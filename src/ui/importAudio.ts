@@ -10,6 +10,8 @@ import { type Action, idFactory, reduce } from '../domain/project';
 import { isSectionType } from '../domain/sectionTypes';
 import { type SetDoc, createSet } from '../domain/set';
 import { constantTempo } from '../domain/tempo';
+import { t } from '../i18n';
+import { trackNames } from '../i18n/text';
 import { putAudio } from '../storage/db';
 import { addAudio } from './audioLibrary';
 import { newId } from './store';
@@ -47,7 +49,7 @@ export async function insertRecordings(files: readonly File[], setId: string, in
 /** A Set with two synthetic demo Songs, already cut into their Sections, with a Gap between them. */
 export async function createDemoSet(): Promise<SetDoc> {
   const ids = idFactory(newId());
-  let set = createSet(newId(), 'Demo Set', ids);
+  let set = createSet(newId(), t('demo.set'), ids, trackNames());
   const apply = (action: Action) => {
     set = reduce(set, action).state;
   };
@@ -80,8 +82,8 @@ export async function createDemoSet(): Promise<SetDoc> {
     return songId;
   };
 
-  await addSong('Demo Song', 'A');
-  const second = await addSong('Demo Song 2', 'D');
+  await addSong(t('demo.song'), 'A');
+  const second = await addSong(t('demo.song2'), 'D');
   // A shorter arrangement for the second Song: Intro, Verse, Chorus, Bridge, Chorus ×2, Outro.
   const items = set.songs[second]!.arrangement.items;
   apply({ type: 'item/remove', songId: second, itemId: items[3]!.id });

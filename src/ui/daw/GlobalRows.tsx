@@ -10,6 +10,7 @@
  */
 import { meterText } from '../../domain/meter';
 import { useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import type { SetProjection } from '../../domain/setProjection';
 import { sourceNear } from '../../domain/setProjection';
 import {
@@ -20,6 +21,7 @@ import {
   segmentAt,
   setTempoChange,
 } from '../../domain/tempo';
+import { formatNumber } from '../../i18n';
 import { commands } from './commands';
 import { useContextMenu } from './Menu';
 import { capturePointer, createDoubleClick } from './pointer';
@@ -30,10 +32,11 @@ export const TEMPO_ROW_HEIGHT = 56;
 const PAD = 7;
 
 export function GlobalRowHeaders() {
+  const { t } = useTranslation();
   return (
     <>
-      <div className="row-tempo global-header">Tempo</div>
-      <div className="row-global global-header">Signature</div>
+      <div className="row-tempo global-header">{t('tempo.tempo')}</div>
+      <div className="row-global global-header">{t('tempo.signature')}</div>
     </>
   );
 }
@@ -87,6 +90,7 @@ export function GlobalRows() {
   const tempoRef = useRef<HTMLDivElement>(null);
   const meterRef = useRef<HTMLDivElement>(null);
   const menu = useContextMenu();
+  const { t } = useTranslation();
   const [drag, setDrag] = useState<PointDrag | null>(null);
   const [grid, setGrid] = useState<{ songId: string; anchor: DOMRect } | null>(null);
   const [isDouble] = useState(() => createDoubleClick());
@@ -153,7 +157,7 @@ export function GlobalRows() {
       <div
         ref={tempoRef}
         className="row-tempo lane tempo-lane"
-        title="Tempo"
+        title={t('tempo.tempo')}
         onPointerMove={(e) => {
           if (!drag) return;
           const bpm = bpmAtDy(drag.point.bpm, e.clientY - drag.startY, e.shiftKey);
@@ -175,8 +179,8 @@ export function GlobalRows() {
           const beat = beatAt(e.clientX, tempoRef.current);
           const span = projection.songs.find((s) => beat >= s.gapStartBeat && beat < s.endBeat);
           menu.open(e, [
-            { label: 'Add Tempo Change Here…', disabled: !span, onSelect: () => void cmd.editTempoAt(beat) },
-            { label: 'Tempo & Grid…', disabled: !span, onSelect: () => span && setGrid({ songId: span.songId, anchor: anchorAt(e) }) },
+            { label: t('tempo.addTempoChange'), disabled: !span, onSelect: () => void cmd.editTempoAt(beat) },
+            { label: t('command.tempoGrid'), disabled: !span, onSelect: () => span && setGrid({ songId: span.songId, anchor: anchorAt(e) }) },
           ]);
         }}
       >
@@ -190,8 +194,8 @@ export function GlobalRows() {
             <div key={p.key} className="tempo-point-wrap" style={{ left: geo.x(p.outBeat), top: y(p.bpm) }}>
               <button
                 className={`tempo-point${p.held ? ' held' : ''}`}
-                aria-label={`Tempo ${round(p.bpm)} bpm`}
-                title={`${p.bpm ?? ''} bpm`.trim()}
+                aria-label={t('tempo.pointLabel', { bpm: round(p.bpm) })}
+                title={t('tempo.bpm', { bpm: formatNumber(p.bpm, 6) })}
                 onPointerDown={(e) => {
                   if (e.button !== 0) return;
                   e.stopPropagation();
@@ -204,11 +208,11 @@ export function GlobalRows() {
                   e.preventDefault();
                   e.stopPropagation();
                   menu.open(e, [
-                    { kind: 'heading', label: `${round(p.bpm)} bpm · ${set.songs[p.songId]?.song.title ?? ''}` },
-                    { label: 'Edit Tempo…', onSelect: () => void cmd.editTempoAt(p.outBeat) },
-                    { label: 'Remove Tempo Change', disabled: p.opening, onSelect: () => cmd.removeTempoChangeAt(p.outBeat) },
+                    { kind: 'heading', label: `${t('tempo.bpm', { bpm: round(p.bpm) })} · ${set.songs[p.songId]?.song.title ?? ''}` },
+                    { label: t('tempo.edit'), onSelect: () => void cmd.editTempoAt(p.outBeat) },
+                    { label: t('tempo.removeChange'), disabled: p.opening, onSelect: () => cmd.removeTempoChangeAt(p.outBeat) },
                     { kind: 'separator' },
-                    { label: 'Tempo & Grid…', onSelect: () => setGrid({ songId: p.songId, anchor: anchorAt(e) }) },
+                    { label: t('command.tempoGrid'), onSelect: () => setGrid({ songId: p.songId, anchor: anchorAt(e) }) },
                   ]);
                 }}
               />
@@ -223,12 +227,12 @@ export function GlobalRows() {
         ref={meterRef}
         className="row-global lane"
         style={{ position: 'relative' }}
-        title="Signature"
+        title={t('tempo.signature')}
         onDoubleClick={(e) => e.target === e.currentTarget && void cmd.editSignatureAt(beatAt(e.clientX, meterRef.current))}
         onContextMenu={(e) => {
           e.preventDefault();
           const beat = beatAt(e.clientX, meterRef.current);
-          menu.open(e, [{ label: 'Add Time Signature Here…', disabled: !projection.songs.length, onSelect: () => void cmd.editSignatureAt(beat) }]);
+          menu.open(e, [{ label: t('tempo.addSignature'), disabled: !projection.songs.length, onSelect: () => void cmd.editSignatureAt(beat) }]);
         }}
       >
         {meters.map((m) => (
@@ -241,8 +245,8 @@ export function GlobalRows() {
               e.preventDefault();
               e.stopPropagation();
               menu.open(e, [
-                { label: 'Edit Time Signature…', onSelect: () => void cmd.editSignatureAt(m.outBeat) },
-                { label: 'Remove Time Signature', disabled: !cmd.tempoChangeAt(m.outBeat), onSelect: () => cmd.removeSignatureAt(m.outBeat) },
+                { label: t('tempo.editSignature'), onSelect: () => void cmd.editSignatureAt(m.outBeat) },
+                { label: t('tempo.removeSignature'), disabled: !cmd.tempoChangeAt(m.outBeat), onSelect: () => cmd.removeSignatureAt(m.outBeat) },
               ]);
             }}
           >
@@ -256,4 +260,4 @@ export function GlobalRows() {
 }
 
 const anchorAt = (e: { clientX: number; clientY: number }) => new DOMRect(e.clientX, e.clientY, 0, 0);
-const round = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2).replace(/0$/, ''));
+const round = (n: number) => (Number.isInteger(n) ? formatNumber(n, 0) : formatNumber(n, 2, 1));

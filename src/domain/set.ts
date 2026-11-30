@@ -98,8 +98,8 @@ export function newTrack(id: string, kind: TrackKind, name = TRACK_LABELS[kind])
   }
 }
 
-/** A new Set with the standard Tracks: Audio, Click, Guide Vocal, Drone. */
-export function createSet(id: string, title: string, makeId: () => string): SetDoc {
+/** A new Set with the standard Tracks: Audio, Click, Guide Vocal, Drone, named `trackNames` (the UI passes them in its language). */
+export function createSet(id: string, title: string, makeId: () => string, trackNames: Record<TrackKind, string> = TRACK_LABELS): SetDoc {
   return {
     id,
     title: title.trim() || 'Untitled Set',
@@ -107,7 +107,7 @@ export function createSet(id: string, title: string, makeId: () => string): SetD
     key: null,
     songs: {},
     order: [],
-    tracks: (['audio', 'metronome', 'guide', 'drone'] as const).map((kind) => newTrack(makeId(), kind)),
+    tracks: (['audio', 'metronome', 'guide', 'drone'] as const).map((kind) => newTrack(makeId(), kind, trackNames[kind])),
   };
 }
 

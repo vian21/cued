@@ -5,12 +5,14 @@
  * the Browser: Guide Vocal samples at a bar, click sounds, and keys.
  */
 import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { peakRange } from '../../audio/peaks';
 import { resolveSectionSample } from '../../domain/guideVocal';
 import { type Track, audioTrackOf, clickKitFor } from '../../domain/set';
 import { itemAt } from '../../domain/setProjection';
 import { getSection } from '../../domain/song';
 import { barBeatAt, barLines, beatToSec } from '../../domain/tempo';
+import { t } from '../../i18n';
 import { CLICK_MIME, CUE_MIME, type CueDrag, cueLabel } from '../sampleManifest';
 import { sectionColor, textOn } from '../sectionColors';
 import { newId } from '../store';
@@ -42,10 +44,11 @@ export function TrackLane({ track }: { track: Track }) {
 function DropCaret({ beat }: { beat: number }) {
   const { projection } = useWorkspace();
   const geo = useGeometry();
+  const { t } = useTranslation();
   const pos = barBeatAt(projection.tempo, beat);
   return (
     <div className="lane-caret" style={{ left: geo.x(beat) }}>
-      <span>{pos.beat === 1 ? `Bar ${pos.bar}` : `${pos.bar}.${pos.beat}`}</span>
+      <span>{pos.beat === 1 ? t('timeline.bar', { bar: pos.bar }) : `${pos.bar}.${pos.beat}`}</span>
     </div>
   );
 }
@@ -57,24 +60,25 @@ function regionMenu(ws: Workspace, beat: number, songId: string, itemId: string 
   const item = doc?.arrangement.items.find((i) => i.id === itemId);
   const section = doc && item ? getSection(doc.song, item.sectionId) : undefined;
   const itemEntries = doc && item && section ? itemMenu(ws, cmd, songId, item, () => void cmd.renameSection(songId, section.id)) : [];
-  const timeline = timelineMenu(ws, cmd, beat).filter((e) => !('label' in e) || !e.label.startsWith('Song:'));
+  const timeline = timelineMenu(ws, cmd, beat, undefined, false);
   const audioTracks = ws.set.tracks.filter((t) => t.kind === 'audio');
   const current = doc ? audioTrackOf(ws.set, doc.song) : null;
   const moveTo: MenuEntry[] =
     audioTracks.length > 1
-      ? [{ kind: 'submenu', label: 'Move Song to Track', entries: audioTracks.map((t) => ({ label: t.name, checked: t.id === current, onSelect: () => cmd.moveRecordingToTrack(songId, t.id) })) }]
+      ? [{ kind: 'submenu', label: t('song.moveToTrack'), entries: audioTracks.map((t) => ({ label: t.name, checked: t.id === current, onSelect: () => cmd.moveRecordingToTrack(songId, t.id) })) }]
       : [];
   return [
     ...itemEntries,
     ...moveTo,
     { kind: 'separator' },
-    { kind: 'submenu', label: `Song: ${doc?.song.title ?? ''}`, entries: songMenu(ws, cmd, songId, beat).slice(1) },
+    { kind: 'submenu', label: t('song.song', { song: doc?.song.title ?? '' }), entries: songMenu(ws, cmd, songId, beat).slice(1) },
     { kind: 'separator' },
     ...timeline,
   ];
 }
 
 function AudioLane({ track }: { track: Extract<Track, { kind: 'audio' }> }) {
+  const { t } = useTranslation();
   const ws = useWorkspace();
   const { set, projection, view } = ws;
   const geo = useGeometry();
@@ -106,7 +110,7 @@ function AudioLane({ track }: { track: Extract<Track, { kind: 'audio' }> }) {
         if (p.kind === 'extension') {
           return (
             <div key={i} className={`region extension${selected ? ' selected' : ''}`} style={{ left, width }} onPointerDown={select} onContextMenu={onContextMenu}>
-              <div className="region-head">Extension · {bars(p.lengthBeats)} bars</div>
+              <div className="region-head">{t('lane.extension', { count: bars(p.lengthBeats) })}</div>
             </div>
           );
         }
@@ -139,7 +143,7 @@ function AudioLane({ track }: { track: Extract<Track, { kind: 'audio' }> }) {
               {entry?.status === 'ready' ? (
                 <RegionWave songId={p.songId} sourceStartBeat={p.sourceStartBeat!} lengthBeats={p.lengthBeats} width={width} />
               ) : (
-                <span className="region-note">{entry?.status === 'missing' ? 'Recording missing' : 'Loading audio…'}</span>
+                <span className="region-note">{entry?.status === 'missing' ? t('song.recordingMissing') : t('lane.loadingAudio')}</span>
               )}
             </div>
           </div>
@@ -256,6 +260,7 @@ function useSongLane() {
 }
 
 function ClickLane({ track }: { track: Extract<Track, { kind: 'metronome' }> }) {
+  const { t } = useTranslation();
   const { ws, geo, ref, menu, beatAt, songAtX } = useSongLane();
   const [drop, setDrop] = useState(false);
   const cmd = commands(ws);
@@ -297,14 +302,14 @@ function ClickLane({ track }: { track: Extract<Track, { kind: 'metronome' }> }) 
           span && song
             ? {
                 kind: 'submenu',
-                label: `Click Sound for ${song.title}`,
+                label: t('lane.clickSoundFor', { song: song.title }),
                 entries: [
-                  { label: `Track Sound (${label(track.clickKit)})`, checked: own === null, onSelect: () => cmd.setSongClickKit(track, span.songId, null) },
+                  { label: t('lane.trackSound', { kit: label(track.clickKit) }), checked: own === null, onSelect: () => cmd.setSongClickKit(track, span.songId, null) },
                   { kind: 'separator' },
                   ...kitEntries(own, (kit) => cmd.setSongClickKit(track, span.songId, kit)),
                 ],
               }
-            : { kind: 'submenu', label: 'Click Sound for Track', entries: kitEntries(track.clickKit, (kit) => ws.dispatch({ type: 'track/update', trackId: track.id, patch: { clickKit: kit } })) };
+            : { kind: 'submenu', label: t('lane.clickSoundForTrack'), entries: kitEntries(track.clickKit, (kit) => ws.dispatch({ type: 'track/update', trackId: track.id, patch: { clickKit: kit } })) };
         if (span) cmd.selectOnTrack(track.id, { kind: 'region', trackId: track.id, songId: span.songId });
         menu.open(e, [sound, { kind: 'separator' }, ...timelineMenu(ws, cmd, geo.snap(beatAt(e.clientX), e.altKey))]);
       }}
@@ -347,6 +352,7 @@ const SET_DRONE = '__set__';
 
 /** A Drone region: the pad in a key, or "No Key". */
 function KeyRegion(props: { keyName: string | null; left: number; width: number; target: boolean; selected: boolean; onPointerDown: (e: React.PointerEvent) => void }) {
+  const { t } = useTranslation();
   const state = `${props.target ? ' key-target' : ''}${props.selected ? ' selected' : ''}`;
   const style = { left: props.left, width: props.width };
   return props.keyName ? (
@@ -356,12 +362,13 @@ function KeyRegion(props: { keyName: string | null; left: number; width: number;
     </div>
   ) : (
     <div className={`region extension${state}`} style={style} onPointerDown={props.onPointerDown}>
-      <div className="region-head">No Key</div>
+      <div className="region-head">{t('lane.noKey')}</div>
     </div>
   );
 }
 
 function DroneLane({ track }: { track: Extract<Track, { kind: 'drone' }> }) {
+  const { t } = useTranslation();
   const { ws, geo, ref, menu, beatAt, songAtX } = useSongLane();
   const [drop, setDrop] = useState<string | null>(null);
   const cmd = commands(ws);
@@ -383,13 +390,13 @@ function DroneLane({ track }: { track: Extract<Track, { kind: 'drone' }> }) {
         const keyMenu: MenuEntry[] = doc
           ? [
               { kind: 'heading', label: `${doc.song.title} · ${track.name}` },
-              { kind: 'submenu', label: `Key: ${doc.song.key ?? 'Not Set'}`, entries: keyEntries(doc.song.key, (k) => cmd.setKey(doc.song.id, k)) },
+              { kind: 'submenu', label: t('song.key', { key: doc.song.key ?? t('common.notSet') }), entries: keyEntries(doc.song.key, (k) => cmd.setKey(doc.song.id, k)) },
               { kind: 'separator' },
             ]
           : empty
             ? [
                 { kind: 'heading', label: `${ws.set.title} · ${track.name}` },
-                { kind: 'submenu', label: `Key: ${ws.set.key ?? 'Not Set'}`, entries: keyEntries(ws.set.key, cmd.setSetKey) },
+                { kind: 'submenu', label: t('song.key', { key: ws.set.key ?? t('common.notSet') }), entries: keyEntries(ws.set.key, cmd.setSetKey) },
                 { kind: 'separator' },
               ]
             : [];
@@ -436,6 +443,7 @@ function DroneLane({ track }: { track: Extract<Track, { kind: 'drone' }> }) {
 }
 
 function GuideLane({ track }: { track: Extract<Track, { kind: 'guide' }> }) {
+  const { t } = useTranslation();
   const { ws, geo, ref, menu, beatAt } = useSongLane();
   const { set, projection, manifest, view, dispatch } = ws;
   const [drop, setDrop] = useState<number | null>(null);
@@ -458,8 +466,8 @@ function GuideLane({ track }: { track: Extract<Track, { kind: 'guide' }> }) {
     return [
       ...Object.keys(lang.cues).map((key) => entry('cue', key)),
       { kind: 'separator' },
-      { kind: 'submenu', label: 'Section Names', entries: Object.keys(lang.sections).map((key) => entry('name', key)) },
-      { kind: 'submenu', label: 'Counts', entries: Object.keys(lang.counts).map((key) => entry('count', key)) },
+      { kind: 'submenu', label: t('lane.sectionNames'), entries: Object.keys(lang.sections).map((key) => entry('name', key)) },
+      { kind: 'submenu', label: t('lane.counts'), entries: Object.keys(lang.counts).map((key) => entry('count', key)) },
     ];
   };
 
@@ -506,8 +514,8 @@ function GuideLane({ track }: { track: Extract<Track, { kind: 'guide' }> }) {
         }));
         const cues = cueEntries(beat);
         menu.open(e, [
-          { kind: 'submenu', label: 'Add Guide Sample Here', disabled: cues.length === 0, entries: cues },
-          { kind: 'submenu', label: 'Language', entries: languages },
+          { kind: 'submenu', label: t('lane.addGuideSample'), disabled: cues.length === 0, entries: cues },
+          { kind: 'submenu', label: t('track.language'), entries: languages },
           { kind: 'separator' },
           ...timelineMenu(ws, cmd, beat),
         ]);
@@ -523,11 +531,10 @@ function GuideLane({ track }: { track: Extract<Track, { kind: 'guide' }> }) {
             className={`region count-in-clip${sample ? '' : ' silent'}${view.selection?.kind === 'countIn' && view.selection.id === c.itemId ? ' selected' : ''}`}
             style={{ left: geo.x(c.outStartBeat), width: geo.x(c.lengthBeats), background: '#0f8a63' }}
             onPointerDown={(e) => e.button === 0 && cmd.selectOnTrack(track.id, { kind: 'countIn', id: c.itemId, songId: c.songId })}
-            title={sample ? `${section.name} count-in` : `No “${section.name}” sample in ${lang?.label ?? 'this language'}`}
+            title={sample ? t('lane.countInClip', { section: section.name }) : t('lane.noSample', { section: section.name, language: lang?.label ?? t('lane.thisLanguage') })}
           >
             <div className="region-head">
-              {section.name}
-              {sample ? '' : ' (silent)'}
+              {sample ? section.name : t('lane.silent', { name: section.name })}
             </div>
             <div className="region-body" style={{ padding: '2px 5px', fontSize: 10.5, opacity: 0.85 }}>
               {c.bars === 1 ? '… 2 3 4' : '… · 1 2 3 4'}
@@ -561,8 +568,8 @@ function GuideLane({ track }: { track: Extract<Track, { kind: 'guide' }> }) {
               e.stopPropagation();
               menu.open(e, [
                 { kind: 'heading', label: cueLabel(lang, c.kind, c.cue) },
-                { label: 'Play from Here', onSelect: () => cmd.playFrom(Math.max(0, c.outBeat - 4)) },
-                { label: 'Delete Cue', shortcut: '⌫', onSelect: () => dispatch({ type: 'cue/remove', songId: c.songId, cueId: c.id }) },
+                { label: t('command.playFromHere'), onSelect: () => cmd.playFrom(Math.max(0, c.outBeat - 4)) },
+                { label: t('lane.deleteCue'), shortcut: '⌫', onSelect: () => dispatch({ type: 'cue/remove', songId: c.songId, cueId: c.id }) },
               ]);
             }}
           >

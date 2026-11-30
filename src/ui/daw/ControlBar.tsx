@@ -5,8 +5,10 @@
  * down, or click to type.
  */
 import { useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { MAX_BPM, MIN_BPM, barBeatAt, segmentAt } from '../../domain/tempo';
 import { hasAudio } from '../../domain/song';
+import { formatBpm, locale, t as translate, tip } from '../../i18n';
 import { SAMPLES_BASE } from '../sampleManifest';
 import { useProject } from '../store';
 import { capturePointer } from './pointer';
@@ -22,6 +24,7 @@ import { useWorkspace } from './workspace';
 export function ControlBar({ onClose }: { onClose: () => void }) {
   const ws = useWorkspace();
   const { history, saveStatus } = useProject();
+  const { t } = useTranslation();
   const { set, projection, transport, view, setView, dispatch, currentSong, playheadBeat } = ws;
   const [tempoOpen, setTempoOpen] = useState<DOMRect | null>(null);
   const [popover, setPopover] = useState<{ kind: 'count-in' | 'metronome'; anchor: DOMRect } | null>(null);
@@ -45,33 +48,33 @@ export function ControlBar({ onClose }: { onClose: () => void }) {
   return (
     <header className="control-bar">
       <div className="left">
-        <button className="btn" title="Close Set" onClick={onClose}>
+        <button className="btn" title={t('control.closeSet')} onClick={onClose}>
           <Icon.open />
         </button>
         <div className="group">
-          <button className="btn" title="Undo (⌘Z)" disabled={!history.past.length} onClick={() => dispatch({ type: 'history/undo' })}>
+          <button className="btn" title={tip(t('command.undo'), '⌘Z')} disabled={!history.past.length} onClick={() => dispatch({ type: 'history/undo' })}>
             <Icon.undo />
           </button>
-          <button className="btn" title="Redo (⇧⌘Z)" disabled={!history.future.length} onClick={() => dispatch({ type: 'history/redo' })}>
+          <button className="btn" title={tip(t('command.redo'), '⇧⌘Z')} disabled={!history.future.length} onClick={() => dispatch({ type: 'history/redo' })}>
             <Icon.redo />
           </button>
         </div>
-        <button className="song-title" title="Rename Set" onDoubleClick={() => void renameSet()}>
+        <button className="song-title" title={t('control.renameSet')} onDoubleClick={() => void renameSet()}>
           {set.title}
         </button>
-        <span className={`save-status ${saveStatus}`} title={saveStatus === 'failed' ? 'Saving failed' : undefined}>
-          {saveStatus === 'saved' ? 'Saved' : saveStatus === 'saving' ? 'Saving…' : 'Not saved'}
+        <span className={`save-status ${saveStatus}`} title={saveStatus === 'failed' ? t('control.saveFailed') : undefined}>
+          {saveStatus === 'saved' ? t('control.saved') : saveStatus === 'saving' ? t('control.saving') : t('control.notSaved')}
         </span>
       </div>
 
       <div className="center">
         <div className="group transport">
-          <button className="btn" title="Go to Beginning (Return)" onClick={() => transport.seek(0)}><Icon.toStart /></button>
-          <button className="btn" title="Rewind one bar (,)" onClick={() => cmd.jumpBar(-1)}><Icon.rewind /></button>
-          <button className="btn" title="Forward one bar (.)" onClick={() => cmd.jumpBar(1)}><Icon.forward /></button>
-          <button className="btn" title="Stop" onClick={() => (transport.playing ? transport.stop() : transport.seek(0))}><Icon.stop /></button>
-          <button className={`btn play${transport.playing ? ' on' : ''}`} title="Play (Space)" onClick={transport.toggle}><Icon.play /></button>
-          <button className={`btn cycle${view.cycleOn ? ' on' : ''}`} title="Cycle (C)" disabled={!view.cycle} onClick={() => setView({ type: 'toggle', key: 'cycleOn' })}><Icon.cycle /></button>
+          <button className="btn" title={tip(t('control.goToBeginning'), 'Return')} onClick={() => transport.seek(0)}><Icon.toStart /></button>
+          <button className="btn" title={tip(t('control.rewind'), ',')} onClick={() => cmd.jumpBar(-1)}><Icon.rewind /></button>
+          <button className="btn" title={tip(t('control.forward'), '.')} onClick={() => cmd.jumpBar(1)}><Icon.forward /></button>
+          <button className="btn" title={t('control.stop')} onClick={() => (transport.playing ? transport.stop() : transport.seek(0))}><Icon.stop /></button>
+          <button className={`btn play${transport.playing ? ' on' : ''}`} title={tip(t('control.play'), 'Space')} onClick={transport.toggle}><Icon.play /></button>
+          <button className={`btn cycle${view.cycleOn ? ' on' : ''}`} title={tip(t('control.cycle'), 'C')} disabled={!view.cycle} onClick={() => setView({ type: 'toggle', key: 'cycleOn' })}><Icon.cycle /></button>
         </div>
 
         <div className="lcd">
@@ -81,57 +84,57 @@ export function ControlBar({ onClose }: { onClose: () => void }) {
               <span className="dim">.</span>
               {pos.beat}
             </span>
-            <span className="lcd-label">bar · beat</span>
+            <span className="lcd-label">{t('lcd.barBeat')}</span>
           </div>
           <div className="lcd-cell lcd-time">
             <span className="lcd-mid">{formatClock(transport.position)}</span>
-            <span className="lcd-label">time</span>
+            <span className="lcd-label">{t('lcd.time')}</span>
           </div>
           <LcdTempo bpm={seg.bpm} onOpenGrid={song && hasAudio(song) ? (r) => setTempoOpen(r) : undefined} />
-          <button className="lcd-cell" title="Time Signature" onClick={() => void cmd.editSignatureAt(playheadBeat)}>
+          <button className="lcd-cell" title={t('control.timeSignature')} onClick={() => void cmd.editSignatureAt(playheadBeat)}>
             <span className="lcd-mid">{meterText(seg)}</span>
-            <span className="lcd-label">sig</span>
+            <span className="lcd-label">{t('lcd.signature')}</span>
           </button>
           <div className="lcd-cell">
             <span className="lcd-mid" style={{ color: key ? undefined : 'var(--lcd-dim)' }}>{key ?? '—'}</span>
-            <span className="lcd-label">key</span>
+            <span className="lcd-label">{t('lcd.key')}</span>
           </div>
         </div>
 
         {/* Taps on press, like a hardware switch; Enter and Space (a click with no pointer, detail 0) tap too. */}
         <button
           className="btn tap"
-          title="Tap Tempo (⇧T)"
+          title={tip(t('control.tapTempo'), '⇧T')}
           onPointerDown={(e) => e.button === 0 && cmd.tapTempo()}
           onClick={(e) => e.detail === 0 && cmd.tapTempo()}
         >
-          TAP
+          {t('control.tap')}
         </button>
 
         <div className="split" ref={countInRef} onContextMenu={(e) => (e.preventDefault(), openPopover('count-in'))}>
-          <button className={`btn${view.countIn ? ' on blue' : ''}`} title="Count-in (⇧K)" onClick={() => setView({ type: 'toggle', key: 'countIn' })} style={{ fontSize: 10.5, fontWeight: 700, letterSpacing: 0.5 }}>
+          <button className={`btn${view.countIn ? ' on blue' : ''}`} title={tip(t('control.countIn'), '⇧K')} onClick={() => setView({ type: 'toggle', key: 'countIn' })} style={{ fontSize: 10.5, fontWeight: 700, letterSpacing: 0.5 }}>
             1234
           </button>
-          <button className={`btn split-arrow${popover?.kind === 'count-in' ? ' open' : ''}`} title="Count-in settings" aria-label="Count-in settings" onClick={() => openPopover('count-in')}>
+          <button className={`btn split-arrow${popover?.kind === 'count-in' ? ' open' : ''}`} title={t('control.countInSettings')} aria-label={t('control.countInSettings')} onClick={() => openPopover('count-in')}>
             <Icon.chevron />
           </button>
         </div>
         <div className="split" ref={clickRef} onContextMenu={(e) => (e.preventDefault(), openPopover('metronome'))}>
-          <button className={`btn${metronomeOn ? ' on blue' : ''}`} title="Metronome (K)" disabled={!hasClick} onClick={cmd.toggleClick}>
+          <button className={`btn${metronomeOn ? ' on blue' : ''}`} title={tip(t('control.metronome'), 'K')} disabled={!hasClick} onClick={cmd.toggleClick}>
             <Icon.metronome />
           </button>
-          <button className={`btn split-arrow${popover?.kind === 'metronome' ? ' open' : ''}`} title="Metronome settings" aria-label="Metronome settings" onClick={() => openPopover('metronome')}>
+          <button className={`btn split-arrow${popover?.kind === 'metronome' ? ' open' : ''}`} title={t('control.metronomeSettings')} aria-label={t('control.metronomeSettings')} onClick={() => openPopover('metronome')}>
             <Icon.chevron />
           </button>
         </div>
       </div>
 
       <div className="right">
-        <label className="master" title="Master volume">
+        <label className="master" title={t('control.masterVolume')}>
           <Icon.speaker />
           <input type="range" min={0} max={1.2} step={0.01} value={view.master} onChange={(e) => setView({ type: 'set', patch: { master: Number(e.target.value) } })} />
         </label>
-        <button className={`btn${view.showPanel ? ' on blue' : ''}`} title="Arrangement list and Browser (B)" onClick={() => setView({ type: 'toggle', key: 'showPanel' })}>
+        <button className={`btn${view.showPanel ? ' on blue' : ''}`} title={tip(t('control.panel'), 'B')} onClick={() => setView({ type: 'toggle', key: 'showPanel' })}>
           <Icon.browser />
         </button>
       </div>
@@ -155,6 +158,7 @@ function LcdTempo({ bpm, onOpenGrid }: { bpm: number; onOpenGrid?: (anchor: DOMR
   const [scrub, setScrub] = useState<{ startY: number; start: number; value: number; moved: boolean } | null>(null);
   const [editing, setEditing] = useState(false);
   const menu = useContextMenu();
+  const { t } = useTranslation();
   const clamp = (n: number) => Math.min(MAX_BPM, Math.max(MIN_BPM, n));
 
   if (editing) {
@@ -173,7 +177,7 @@ function LcdTempo({ bpm, onOpenGrid }: { bpm: number; onOpenGrid?: (anchor: DOMR
           max={MAX_BPM}
           step={0.01}
           defaultValue={round(bpm)}
-          aria-label="Tempo"
+          aria-label={t('control.tempo')}
           onFocus={(e) => e.currentTarget.select()}
           onBlur={(e) => commit(e.currentTarget.value)}
           onKeyDown={(e) => {
@@ -182,7 +186,7 @@ function LcdTempo({ bpm, onOpenGrid }: { bpm: number; onOpenGrid?: (anchor: DOMR
             if (e.key === 'Escape') setEditing(false);
           }}
         />
-        <span className="lcd-label">tempo</span>
+        <span className="lcd-label">{t('lcd.tempo')}</span>
       </div>
     );
   }
@@ -193,11 +197,11 @@ function LcdTempo({ bpm, onOpenGrid }: { bpm: number; onOpenGrid?: (anchor: DOMR
       className={`lcd-cell tempo-cell${scrub?.moved ? ' scrubbing' : ''}`}
       role="spinbutton"
       tabIndex={0}
-      aria-label="Tempo"
+      aria-label={t('control.tempo')}
       aria-valuenow={bpm}
       aria-valuemin={MIN_BPM}
       aria-valuemax={MAX_BPM}
-      title="Tempo"
+      title={t('control.tempo')}
       onPointerDown={(e) => {
         if (e.button !== 0) return;
         capturePointer(ref.current, e.pointerId);
@@ -227,14 +231,14 @@ function LcdTempo({ bpm, onOpenGrid }: { bpm: number; onOpenGrid?: (anchor: DOMR
         e.preventDefault();
         const rect = ref.current!.getBoundingClientRect();
         menu.open(e, [
-          { label: 'Edit Tempo', onSelect: () => setEditing(true) },
-          { label: 'Tempo Change at Playhead…', onSelect: () => void cmd.editTempoAt(ws.playheadBeat) },
-          ...(onOpenGrid ? [{ label: 'Tempo & Grid…', onSelect: () => onOpenGrid(rect) }] : []),
+          { label: t('control.editTempo'), onSelect: () => setEditing(true) },
+          { label: t('command.tempoChangeAtPlayhead'), onSelect: () => void cmd.editTempoAt(ws.playheadBeat) },
+          ...(onOpenGrid ? [{ label: t('command.tempoGrid'), onSelect: () => onOpenGrid(rect) }] : []),
         ]);
       }}
     >
-      <span className="lcd-mid">{scrub?.moved ? scrub.value : round(bpm)}</span>
-      <span className="lcd-label">tempo</span>
+      <span className="lcd-mid">{formatBpm(scrub?.moved ? scrub.value : bpm)}</span>
+      <span className="lcd-label">{t('lcd.tempo')}</span>
       {menu.element}
     </div>
   );
@@ -245,27 +249,29 @@ function CountInPopover({ anchor, onClose }: { anchor: DOMRect; onClose: () => v
   const ws = useWorkspace();
   const { view, setView, set } = ws;
   const cmd = commands(ws);
+  const { t } = useTranslation();
+  const bars = (count: number) => t('common.bars', { count });
   const sectionCounts = new Set(Object.values(set.songs).map((d) => d.arrangement.defaultCountInBars));
   const sectionCount = sectionCounts.size === 1 ? [...sectionCounts][0]! : null;
   return (
-    <Popover anchor={anchor} onClose={onClose} label="Count-in">
-      <h3>Count-in</h3>
+    <Popover anchor={anchor} onClose={onClose} label={t('countIn.title')}>
+      <h3>{t('countIn.title')}</h3>
       <div className="field">
-        <span>Before playback</span>
+        <span>{t('countIn.beforePlayback')}</span>
         <Segmented
-          label="Count-in before playback"
+          label={t('countIn.beforePlaybackLabel')}
           value={view.countIn ? view.countInBars : 0}
-          options={[{ value: 0, label: 'Off' }, ...COUNT_IN_LENGTHS.map((n) => ({ value: n, label: `${n} bar${n > 1 ? 's' : ''}` }))]}
+          options={[{ value: 0, label: t('common.off') }, ...COUNT_IN_LENGTHS.map((n) => ({ value: n, label: bars(n) }))]}
           onChange={(n) => setView({ type: 'set', patch: n === 0 ? { countIn: false } : { countIn: true, countInBars: n } })}
         />
       </div>
       <div className="field">
-        <span>Spoken before each Section</span>
+        <span>{t('countIn.spoken')}</span>
         <Segmented
-          label="Spoken count-in before each Section"
+          label={t('countIn.spokenLabel')}
           value={sectionCount}
           disabled={set.order.length === 0}
-          options={([0, 1, 2] as const).map((n) => ({ value: n, label: n === 0 ? 'None' : `${n} bar${n > 1 ? 's' : ''}` }))}
+          options={([0, 1, 2] as const).map((n) => ({ value: n, label: n === 0 ? t('countIn.none') : bars(n) }))}
           onChange={(n) => cmd.setDefaultCountIn(n)}
         />
       </div>
@@ -280,12 +286,13 @@ function MetronomePopover({ anchor, onClose }: { anchor: DOMRect; onClose: () =>
   const ws = useWorkspace();
   const { manifest, view, setView } = ws;
   const cmd = commands(ws);
+  const { t } = useTranslation();
   const tracks = cmd.clickTracks();
   const first = tracks[0];
   if (!first) {
     return (
-      <Popover anchor={anchor} onClose={onClose} label="Metronome">
-        <h3>Metronome</h3>
+      <Popover anchor={anchor} onClose={onClose} label={t('metronome.title')}>
+        <h3>{t('metronome.title')}</h3>
         <button
           className="btn"
           onClick={() => {
@@ -293,7 +300,7 @@ function MetronomePopover({ anchor, onClose }: { anchor: DOMRect; onClose: () =>
             onClose();
           }}
         >
-          <Icon.plus /> New Click Track
+          <Icon.plus /> {t('metronome.newClickTrack')}
         </button>
       </Popover>
     );
@@ -307,15 +314,15 @@ function MetronomePopover({ anchor, onClose }: { anchor: DOMRect; onClose: () =>
     void preview.play().catch(() => undefined);
   };
   return (
-    <Popover anchor={anchor} onClose={onClose} label="Metronome">
-      <h3>Metronome</h3>
+    <Popover anchor={anchor} onClose={onClose} label={t('metronome.title')}>
+      <h3>{t('metronome.title')}</h3>
       <div className="field">
-        <span>Click</span>
-        <Segmented label="Click" value={cmd.clickOn() ? 'on' : 'off'} options={[{ value: 'off', label: 'Off' }, { value: 'on', label: 'On' }]} onChange={(v) => setView({ type: 'mixAll', tracks, patch: { mute: v === 'off' } })} />
+        <span>{t('metronome.click')}</span>
+        <Segmented label={t('metronome.click')} value={cmd.clickOn() ? 'on' : 'off'} options={[{ value: 'off', label: t('common.off') }, { value: 'on', label: t('common.on') }]} onChange={(v) => setView({ type: 'mixAll', tracks, patch: { mute: v === 'off' } })} />
       </div>
       <div className="field">
-        <span>Sound</span>
-        <div className="kit-list" role="radiogroup" aria-label="Click sound">
+        <span>{t('metronome.sound')}</span>
+        <div className="kit-list" role="radiogroup" aria-label={t('metronome.clickSound')}>
           {Object.entries(manifest?.clicks ?? {}).map(([id, kit]) => (
             <button
               key={id}
@@ -333,14 +340,14 @@ function MetronomePopover({ anchor, onClose }: { anchor: DOMRect; onClose: () =>
         </div>
       </div>
       <div className="field">
-        <span>Volume</span>
+        <span>{t('metronome.volume')}</span>
         <input
           type="range"
           min={0}
           max={1.5}
           step={0.01}
           value={volume}
-          aria-label="Click volume"
+          aria-label={t('metronome.clickVolume')}
           onChange={(e) => setView({ type: 'mixAll', tracks, patch: { volume: Number(e.target.value) } })}
         />
       </div>
@@ -349,14 +356,14 @@ function MetronomePopover({ anchor, onClose }: { anchor: DOMRect; onClose: () =>
 }
 
 async function renameSetWith(ws: ReturnType<typeof useWorkspace>) {
-  const v = await ws.prompt({ title: 'Rename Set', fields: [{ key: 'title', label: 'Name:', kind: 'text', value: ws.set.title }], submitLabel: 'Rename' });
+  const v = await ws.prompt({ title: translate('control.renameSet'), fields: [{ key: 'title', label: translate('common.name'), kind: 'text', value: ws.set.title }], submitLabel: translate('common.rename') });
   if (v) ws.dispatch({ type: 'set/rename', title: v['title']! });
 }
 
 function formatClock(sec: number): string {
   const m = Math.floor(sec / 60);
   const s = sec - m * 60;
-  return `${m}:${s.toFixed(1).padStart(4, '0')}`;
+  return `${m}:${new Intl.NumberFormat(locale(), { minimumIntegerDigits: 2, minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false }).format(Number(s.toFixed(1)))}`;
 }
 
 const round = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2));

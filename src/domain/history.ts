@@ -1,5 +1,5 @@
 /** Undo/redo wrapper around the project reducer. */
-import { type Action, reduce } from './project';
+import { type Action, type Notice, reduce } from './project';
 import type { SetDoc } from './set';
 
 export const HISTORY_LIMIT = 200;
@@ -8,7 +8,7 @@ export interface History {
   past: readonly SetDoc[];
   present: SetDoc;
   future: readonly SetDoc[];
-  notice: string | null;
+  notice: Notice | null;
   /** Key of the last coalesced action: the next one with the same key joins its undo step. */
   coalesceKey?: string | null;
 }
@@ -31,12 +31,12 @@ export function historyReducer(history: History, action: HistoryAction): History
   if (action.type === 'history/undo') {
     const prev = history.past[history.past.length - 1];
     if (!prev) return history;
-    return { past: history.past.slice(0, -1), present: prev, future: [history.present, ...history.future], notice: 'Undone', coalesceKey: null };
+    return { past: history.past.slice(0, -1), present: prev, future: [history.present, ...history.future], notice: { kind: 'undone' }, coalesceKey: null };
   }
   if (action.type === 'history/redo') {
     const [next, ...future] = history.future;
     if (!next) return history;
-    return { past: [...history.past, history.present], present: next, future, notice: 'Redone', coalesceKey: null };
+    return { past: [...history.past, history.present], present: next, future, notice: { kind: 'redone' }, coalesceKey: null };
   }
   if (action.type === 'history/coalesce') {
     const { state, notice } = reduce(history.present, action.action);

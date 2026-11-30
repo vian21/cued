@@ -13,6 +13,7 @@ import { useTree } from '@headless-tree/react';
 import { dropIndex } from '../../domain/arrangement';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { SetDoc } from '../../domain/set';
+import { t } from '../../i18n';
 import { itemSpan } from '../../domain/setProjection';
 import { getSection } from '../../domain/song';
 import { barBeatAt } from '../../domain/tempo';
@@ -130,12 +131,12 @@ export function ArrangementList() {
   return (
     <div className="arrangement-list">
       <div className="list-columns">
-        <span className="grow">Name</span>
-        <span className="col">Start</span>
-        <span className="col">End</span>
+        <span className="grow">{t('list.name')}</span>
+        <span className="col">{t('list.start')}</span>
+        <span className="col">{t('list.end')}</span>
       </div>
       <div
-        {...tree.getContainerProps('Arrangement')}
+        {...tree.getContainerProps(t('browser.arrangement'))}
         className="tree"
         onKeyDown={onKeyDown}
         // Capture phase: tree rows stop dragover from bubbling, and Option can change mid-drag.
@@ -178,7 +179,7 @@ export function ArrangementList() {
               >
                 <button
                   className="disclosure"
-                  aria-label={item.isExpanded() ? 'Collapse' : 'Expand'}
+                  aria-label={item.isExpanded() ? t('list.collapse') : t('list.expand')}
                   onClick={(e) => {
                     e.stopPropagation();
                     if (item.isExpanded()) item.collapse();
@@ -191,7 +192,7 @@ export function ArrangementList() {
                 <span className="song-index">{index + 1}</span>
                 <span className="grow name">
                   {doc.song.title}
-                  {gap && index > 0 && gap.value > 0 && <span className="tag" title={`Gap before: ${cmd.gapLabel(gap)}`}>+{cmd.gapLabel(gap)}</span>}
+                  {gap && index > 0 && gap.value > 0 && <span className="tag" title={t('list.gapBefore', { gap: cmd.gapLabel(gap) })}>+{cmd.gapLabel(gap)}</span>}
                 </span>
                 <span className="tag key">{doc.song.key ?? '—'}</span>
                 <span className="col">{span ? bbt(span.startBeat) : ''}</span>
@@ -234,7 +235,7 @@ export function ArrangementList() {
           );
         })}
         <div style={tree.getDragLineStyle()} className="drag-line" />
-        {set.order.length === 0 && <p className="muted list-empty">No Songs</p>}
+        {set.order.length === 0 && <p className="muted list-empty">{t('list.noSongs')}</p>}
       </div>
       {menu.element}
     </div>
@@ -262,5 +263,5 @@ function nameOf(set: SetDoc, node: Node): string {
     const item = doc?.arrangement.items.find((i) => i.id === node.itemId);
     return (item && doc?.song.sections.find((s) => s.id === item.sectionId)?.name) ?? '';
   }
-  return 'Arrangement';
+  return t('browser.arrangement');
 }

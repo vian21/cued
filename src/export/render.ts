@@ -7,6 +7,7 @@
  */
 import type { PlaybackPlan } from '../audio/plan';
 import { type Voice, type VoiceSource, planVoices, scheduleVoice } from '../audio/voices';
+import { CuedError } from '../errors';
 import { type BitDepth, encodePcm, wavHeader } from './wav';
 
 export interface RenderOptions {
@@ -61,7 +62,7 @@ export async function loadVoices(
 
 /** Throws when `range` does not fit in a WAV file. */
 export function assertFitsWav(range: RenderRange, options: RenderOptions): void {
-  if (wavBytes(range, options) > MAX_WAV_BYTES) throw new Error('The Set is too long to export as WAV.');
+  if (wavBytes(range, options) > MAX_WAV_BYTES) throw new CuedError('tooLongForWav', 'The Set is too long to export as WAV.');
 }
 
 /** One WAV file of `channels` mixed into `master`, over `range`. */

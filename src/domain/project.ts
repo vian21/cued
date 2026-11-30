@@ -88,7 +88,7 @@ export type SetAction =
   | { type: 'song/remove'; songId: string }
   | { type: 'song/move'; songId: string; toIndex: number }
   | { type: 'song/setGap'; songId: string; gap: Gap }
-  | { type: 'track/add'; kind: TrackKind; index?: number; idSeed: string }
+  | { type: 'track/add'; kind: TrackKind; index?: number; idSeed: string; /** Defaults to the kind's English label. */ name?: string }
   | { type: 'track/remove'; trackId: string }
   | { type: 'track/move'; trackId: string; toIndex: number }
   | { type: 'track/update'; trackId: string; patch: TrackPatch };
@@ -145,10 +145,26 @@ export type SongAction =
 
 export type Action = SetAction | SongAction;
 
+/**
+ * What an edit did besides the edit itself, such as Arrangement Items that were
+ * repaired. The UI words it (in the user's language) for the toast. A
+ * `section` of null is a Section that was not found.
+ */
+export type Notice =
+  | { kind: 'songRemoved'; song: string }
+  | { kind: 'trackDeleted'; track: string }
+  | { kind: 'sectionSplit'; section: string | null; itemsUpdated: number }
+  | { kind: 'sectionsMerged'; section: string | null; itemsUpdated: number }
+  | { kind: 'mergedByTempo'; sections: number; itemsUpdated: number }
+  | { kind: 'songTrimmed'; edge: 'start' | 'end'; itemsRemoved: number }
+  | { kind: 'songSplit'; song: string }
+  | { kind: 'arrangementReset' }
+  | { kind: 'undone' }
+  | { kind: 'redone' };
+
 export interface ReduceResult {
   state: SetDoc;
-  /** A short message about side effects, such as Arrangement Items that were repaired. */
-  notice: string | null;
+  notice: Notice | null;
 }
 
 export function reduce(state: SetDoc, action: Action): ReduceResult {
@@ -218,7 +234,7 @@ function reduceSet(state: SetDoc, action: SetAction): ReduceResult {
     case 'song/remove': {
       if (!state.songs[action.songId]) return ok(state);
       const { [action.songId]: removed, ...songs } = state.songs;
-      return { state: { ...state, songs, order: state.order.filter((e) => e.songId !== action.songId) }, notice: `Removed ${removed!.song.title}` };
+      return { state: { ...state, songs, order: state.order.filter((e) => e.songId !== action.songId) }, notice: { kind: 'songRemoved', song: removed!.song.title } };
     }
     case 'song/move': {
       const from = state.order.findIndex((e) => e.songId === action.songId);
@@ -241,13 +257,13 @@ function reduceSet(state: SetDoc, action: SetAction): ReduceResult {
     }
     case 'track/add': {
       const tracks = [...state.tracks];
-      tracks.splice(clamp(action.index ?? tracks.length, 0, tracks.length), 0, newTrack(idFactory(action.idSeed)(), action.kind));
+      tracks.splice(clamp(action.index ?? tracks.length, 0, tracks.length), 0, newTrack(idFactory(action.idSeed)(), action.kind, action.name));
       return ok({ ...state, tracks });
     }
     case 'track/remove': {
       const track = state.tracks.find((t) => t.id === action.trackId);
       if (!track) return ok(state);
-      return { state: { ...state, tracks: state.tracks.filter((t) => t !== track) }, notice: `Deleted ${track.name}` };
+      return { state: { ...state, tracks: state.tracks.filter((t) => t !== track) }, notice: { kind: 'trackDeleted', track: track.name } };
     }
     case 'track/move': {
       const from = state.tracks.findIndex((t) => t.id === action.trackId);
@@ -275,7 +291,7 @@ function reduceSet(state: SetDoc, action: SetAction): ReduceResult {
 function reduceSong(state: SetDoc, action: SongAction): ReduceResult {
   const doc = state.songs[action.songId];
   if (!doc) return ok(state);
-  const put = (next: SongDoc, notice: string | null = null): ReduceResult => {
+  const put = (next: SongDoc, notice: Notice | null = null): ReduceResult => {
     if (next.song === doc.song && next.arrangement === doc.arrangement) return ok(state);
     return { state: { ...state, songs: { ...state.songs, [action.songId]: next } }, notice };
   };
@@ -306,7 +322,7 @@ function reduceSong(state: SetDoc, action: SongAction): ReduceResult {
         arr = r.arrangement;
         changed += r.changed;
       }
-      const notice = merges.length ? `${plural(merges.length, 'Section')} merged by tempo change · ${plural(changed, 'item')} updated` : null;
+      const notice: Notice | null = merges.length ? { kind: 'mergedByTempo', sections: merges.length, itemsUpdated: changed } : null;
       return put({ song: next, arrangement: arr }, notice);
     }
 
@@ -321,8 +337,8 @@ function reduceSong(state: SetDoc, action: SongAction): ReduceResult {
         { leftId: split.leftId, rightId: split.rightId, leftBeats: left.endBeat - left.startBeat, rightBeats: right.endBeat - right.startBeat },
         ids,
       );
-      const name = getSection(song, split.leftId)?.name ?? 'Section';
-      return put({ song: split.song, arrangement: repair.arrangement }, repairNotice(`Split ${name}`, repair.changed));
+      const section = getSection(song, split.leftId)?.name ?? null;
+      return put({ song: split.song, arrangement: repair.arrangement }, { kind: 'sectionSplit', section, itemsUpdated: repair.changed });
     }
     case 'cut/move':
       return put({ ...doc, song: moveCut(song, action.sectionId, action.beat) });
@@ -335,8 +351,8 @@ function reduceSong(state: SetDoc, action: SongAction): ReduceResult {
         keptBeats: rangeBeats(song, merge.keptId),
         removedBeats: rangeBeats(song, merge.removedId),
       });
-      const name = getSection(song, merge.keptId)?.name ?? 'Section';
-      return put({ song: merge.song, arrangement: repair.arrangement }, repairNotice(`Merged into ${name}`, repair.changed));
+      const section = getSection(song, merge.keptId)?.name ?? null;
+      return put({ song: merge.song, arrangement: repair.arrangement }, { kind: 'sectionsMerged', section, itemsUpdated: repair.changed });
     }
 
     case 'section/rename':
@@ -469,7 +485,7 @@ function reduceSong(state: SetDoc, action: SongAction): ReduceResult {
     case 'arrangement/resetToSongOrder': {
       const ids = idFactory(action.idSeed);
       const items = song.sections.map((s) => newItem(ids(), s.id));
-      return put({ ...doc, arrangement: { ...arrangement, items } }, 'Arrangement reset to Song order');
+      return put({ ...doc, arrangement: { ...arrangement, items } }, { kind: 'arrangementReset' });
     }
 
     case 'cue/add':
@@ -488,7 +504,7 @@ function reduceSong(state: SetDoc, action: SongAction): ReduceResult {
       const removed = new Set(trimmed.removed);
       const kept = { ...arrangement, items: arrangement.items.filter((i) => !removed.has(i.sectionId)) };
       const dropped = arrangement.items.length - kept.items.length;
-      const notice = `Song ${action.edge} moved${dropped ? ` · ${plural(dropped, 'arrangement item')} removed` : ''}`;
+      const notice: Notice = { kind: 'songTrimmed', edge: action.edge, itemsRemoved: dropped };
       return put({ song: trimmed.song, arrangement: withItems(trimmed.song, kept, idFactory(action.idSeed)) }, notice);
     }
 
@@ -527,7 +543,7 @@ function reduceSong(state: SetDoc, action: SongAction): ReduceResult {
           },
           order,
         },
-        notice: `Split ${song.title} into two Songs`,
+        notice: { kind: 'songSplit', song: song.title },
       };
     }
   }
@@ -546,14 +562,6 @@ function rangeBeats(song: Song, sectionId: SectionId): number {
 
 function ok(state: SetDoc): ReduceResult {
   return { state, notice: null };
-}
-
-function repairNotice(prefix: string, changed: number): string {
-  return changed > 0 ? `${prefix} · ${plural(changed, 'arrangement item')} updated` : prefix;
-}
-
-function plural(n: number, word: string): string {
-  return `${n} ${word}${n === 1 ? '' : 's'}`;
 }
 
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));

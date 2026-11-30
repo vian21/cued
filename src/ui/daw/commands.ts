@@ -8,10 +8,10 @@ import { type MeterFields, accentsOf, accentsText, defaultAccents, meterFields, 
 import { SONG_KEYS } from '../../domain/keys';
 import type { Action } from '../../domain/project';
 import { addTap, tapBpm } from '../../domain/tapTempo';
-import { type Gap, type Track, type TrackKind, MAX_GAP_BARS, MAX_GAP_SEC, TRACK_LABELS, audioIdsOf, clickKitFor, gapText, setTempoMap } from '../../domain/set';
+import { type Gap, type Track, type TrackKind, MAX_GAP_BARS, MAX_GAP_SEC, audioIdsOf, clickKitFor, setTempoMap } from '../../domain/set';
 
 type ClickTrack = Extract<Track, { kind: 'metronome' }>;
-import { type SectionType, SECTION_TYPES, defaultSectionName, sectionTypeLabel } from '../../domain/sectionTypes';
+import { type SectionType, SECTION_TYPES, defaultSectionName } from '../../domain/sectionTypes';
 import { MAX_SONG_BEATS, getSection, hasAudio, sectionRange } from '../../domain/song';
 import { itemSpan, songAt, songSpan, sourceAt, sourceNear } from '../../domain/setProjection';
 import {
@@ -29,6 +29,8 @@ import {
   segmentAt,
   setTempoChange,
 } from '../../domain/tempo';
+import { t } from '../../i18n';
+import { errorText, gapText, sectionTypeLabel, trackNames } from '../../i18n/text';
 import type { PromptSpec } from '../Dialog';
 import { AUDIO_ACCEPT, isAudioFile } from '../importAudio';
 import { download, pickFiles } from '../files';
@@ -67,30 +69,30 @@ interface SongSheetValues {
  */
 function songSheet(title: string, submitLabel: string, init: SongSheetValues): PromptSpec {
   const rec = init.recordingSec;
-  const bars: PromptSpec['fields'] = rec === null ? [{ key: 'bars', label: 'Length (bars):', kind: 'number', value: init.bars, min: 1, max: MAX_SONG_BEATS / 16, step: 1 }] : [];
+  const bars: PromptSpec['fields'] = rec === null ? [{ key: 'bars', label: t('sheet.lengthBars'), kind: 'number', value: init.bars, min: 1, max: MAX_SONG_BEATS / 16, step: 1 }] : [];
   const beats = (x: Record<string, string>) => parseSignature(x['sig'] ?? '')?.beatsPerBar ?? NaN;
   const duration: PromptSpec['fields'][number] =
     rec === null
-      ? { key: 'duration', label: 'Duration:', kind: 'computed', compute: (x) => formatDuration((Number(x['bars']) * beats(x) * 60) / Number(x['bpm'])) }
-      : { key: 'duration', label: 'Length:', kind: 'computed', compute: (x) => `${formatDuration(rec)} · ${Math.round((rec * Number(x['bpm'])) / 60 / beats(x))} bars` };
+      ? { key: 'duration', label: t('sheet.duration'), kind: 'computed', compute: (x) => formatDuration((Number(x['bars']) * beats(x) * 60) / Number(x['bpm'])) }
+      : { key: 'duration', label: t('sheet.length'), kind: 'computed', compute: (x) => t('sheet.lengthWithBars', { duration: formatDuration(rec), count: Math.round((rec * Number(x['bpm'])) / 60 / beats(x)) }) };
   return {
     title,
     submitLabel,
     fields: [
-      { key: 'title', label: 'Name:', kind: 'text', value: init.title },
+      { key: 'title', label: t('common.name'), kind: 'text', value: init.title },
       ...bars,
-      { key: 'bpm', label: 'Tempo (bpm):', kind: 'number', value: init.bpm, min: MIN_BPM, max: MAX_BPM, step: 1 },
-      { key: 'sig', label: 'Signature:', kind: 'text', value: signatureText(init.meter) },
+      { key: 'bpm', label: t('sheet.tempoBpm'), kind: 'number', value: init.bpm, min: MIN_BPM, max: MAX_BPM, step: 1 },
+      { key: 'sig', label: t('sheet.signature'), kind: 'text', value: signatureText(init.meter) },
       duration,
-      { key: 'key', label: 'Key:', kind: 'select', value: init.key ?? '', options: [{ value: '', label: 'Not Set' }, ...SONG_KEYS.map((k) => ({ value: k, label: k }))] },
+      { key: 'key', label: t('sheet.key'), kind: 'select', value: init.key ?? '', options: [{ value: '', label: t('common.notSet') }, ...SONG_KEYS.map((k) => ({ value: k, label: k }))] },
     ],
     validate: (x) => {
       const bars = Number(x['bars'] ?? 1);
       const bpm = Number(x['bpm']);
-      if (!x['title']?.trim()) return 'Enter a name.';
-      if (!parseSignature(x['sig'] ?? '')) return 'Invalid Signature';
-      if (!Number.isInteger(bars) || bars < 1 || bars * beats(x) > MAX_SONG_BEATS) return 'Enter a whole number of bars.';
-      return Number.isFinite(bpm) && bpm >= MIN_BPM && bpm <= MAX_BPM ? null : `Enter a tempo between ${MIN_BPM} and ${MAX_BPM} bpm.`;
+      if (!x['title']?.trim()) return t('sheet.enterName');
+      if (!parseSignature(x['sig'] ?? '')) return t('sheet.invalidSignature');
+      if (!Number.isInteger(bars) || bars < 1 || bars * beats(x) > MAX_SONG_BEATS) return t('sheet.enterWholeBars');
+      return Number.isFinite(bpm) && bpm >= MIN_BPM && bpm <= MAX_BPM ? null : t('sheet.enterTempo', { min: MIN_BPM, max: MAX_BPM });
     },
   };
 }
@@ -171,15 +173,15 @@ export function commands(ws: Workspace) {
       const bars = Math.max(1, Math.round(barsBetween(s.tempo, range.startBeat, range.endBeat)));
       const seconds = (n: number) => beatToSec(s.tempo, beatAfterBars(s.tempo, range.startBeat, n)) - beatToSec(s.tempo, range.startBeat);
       const v = await prompt({
-        title: 'Section Settings',
-        submitLabel: 'Save',
+        title: t('sheet.sectionSettings'),
+        submitLabel: t('common.save'),
         fields: [
-          { key: 'name', label: 'Name:', kind: 'text', value: section.name },
-          { key: 'type', label: 'Type:', kind: 'select', value: section.type, options: SECTION_TYPES.map((t) => ({ value: t, label: sectionTypeLabel(t) })) },
-          { key: 'bars', label: 'Length (bars):', kind: 'number', value: bars, min: 1, max: MAX_SONG_BEATS / 16, step: 1 },
-          { key: 'duration', label: 'Duration:', kind: 'computed', compute: (x) => formatDuration(seconds(Math.max(1, Math.round(Number(x['bars']))))) },
+          { key: 'name', label: t('common.name'), kind: 'text', value: section.name },
+          { key: 'type', label: t('sheet.type'), kind: 'select', value: section.type, options: SECTION_TYPES.map((t) => ({ value: t, label: sectionTypeLabel(t) })) },
+          { key: 'bars', label: t('sheet.lengthBars'), kind: 'number', value: bars, min: 1, max: MAX_SONG_BEATS / 16, step: 1 },
+          { key: 'duration', label: t('sheet.duration'), kind: 'computed', compute: (x) => formatDuration(seconds(Math.max(1, Math.round(Number(x['bars']))))) },
         ],
-        validate: (x) => (Number.isInteger(Number(x['bars'])) && Number(x['bars']) >= 1 ? null : 'Enter a whole number of bars.'),
+        validate: (x) => (Number.isInteger(Number(x['bars'])) && Number(x['bars']) >= 1 ? null : t('sheet.enterWholeBars')),
         // A name that is still the old type's name follows the new type.
         update: (next, prev) =>
           next['type'] !== prev['type'] && (!prev['name']?.trim() || prev['name'] === defaultSectionName(prev['type'] as SectionType))
@@ -202,7 +204,7 @@ export function commands(ws: Workspace) {
     renameSection: async (songId: string, sectionId: string) => {
       const section = song(songId)?.song.sections.find((x) => x.id === sectionId);
       if (!section) return;
-      const v = await prompt({ title: 'Rename Section', fields: [{ key: 'name', label: 'Name:', kind: 'text', value: section.name }], submitLabel: 'Rename' });
+      const v = await prompt({ title: t('sheet.renameSection'), fields: [{ key: 'name', label: t('common.name'), kind: 'text', value: section.name }], submitLabel: t('common.rename') });
       if (v) dispatch({ type: 'section/rename', songId, sectionId, name: v['name']! });
     },
     resetArrangement: (songId: string) => dispatch({ type: 'arrangement/resetToSongOrder', songId, idSeed: newId() }),
@@ -240,7 +242,7 @@ export function commands(ws: Workspace) {
         const audio = new Map(blobs.flatMap(([id, blob]) => (blob ? [[id, blob] as const] : [])));
         download(await packSet({ doc: set, view: savedViewOf(view), audio }), cuedFileName(set.title));
       } catch (e) {
-        await prompt({ title: 'Export Failed', message: e instanceof Error ? e.message : String(e), fields: [], submitLabel: 'OK' });
+        await prompt({ title: t('sheet.exportFailed'), message: errorText(e), fields: [], submitLabel: t('common.ok') });
       }
     },
 
@@ -259,8 +261,8 @@ export function commands(ws: Workspace) {
     /** A Song without a recording, for arranging and singing along. Starts at the Set tempo and key. */
     newSong: async (index = set.order.length) => {
       const v = await prompt(
-        songSheet('New Song', 'Create', {
-          title: `Song ${set.order.length + 1}`,
+        songSheet(t('sheet.newSong'), t('common.create'), {
+          title: t('sheet.songN', { n: set.order.length + 1 }),
           bars: 64,
           bpm: set.tempo.bpm,
           meter: set.tempo,
@@ -280,7 +282,7 @@ export function commands(ws: Workspace) {
       const first = s.tempo.segments[0]!;
       const last = segmentAt(s.tempo, s.endBeat - 1);
       const v = await prompt(
-        songSheet('Song Settings', 'Save', {
+        songSheet(t('sheet.songSettings'), t('common.save'), {
           title: s.title,
           bars: Math.round((s.endBeat - s.startBeat) / last.beatsPerBar),
           bpm: first.bpm,
@@ -301,7 +303,7 @@ export function commands(ws: Workspace) {
     renameSong: async (songId: string) => {
       const doc = song(songId);
       if (!doc) return;
-      const v = await prompt({ title: 'Rename Song', fields: [{ key: 'title', label: 'Name:', kind: 'text', value: doc.song.title }], submitLabel: 'Rename' });
+      const v = await prompt({ title: t('sheet.renameSong'), fields: [{ key: 'title', label: t('common.name'), kind: 'text', value: doc.song.title }], submitLabel: t('common.rename') });
       if (v) dispatch({ type: 'song/rename', songId, title: v['title']! });
     },
     removeSong: (songId: string) => dispatch({ type: 'song/remove', songId }),
@@ -311,15 +313,15 @@ export function commands(ws: Workspace) {
       const entry = set.order.find((e) => e.songId === songId);
       if (!entry) return;
       const v = await prompt({
-        title: 'Gap Before Song',
+        title: t('sheet.gapBeforeSong'),
         fields: [
-          { key: 'value', label: 'Length:', kind: 'number', value: entry.gapBefore.value, min: 0, step: entry.gapBefore.unit === 'bars' ? 1 : 0.5 },
-          { key: 'unit', label: 'Unit:', kind: 'select', value: entry.gapBefore.unit, options: [{ value: 'bars', label: 'Bars' }, { value: 'sec', label: 'Seconds' }] },
+          { key: 'value', label: t('sheet.length'), kind: 'number', value: entry.gapBefore.value, min: 0, step: entry.gapBefore.unit === 'bars' ? 1 : 0.5 },
+          { key: 'unit', label: t('sheet.unit'), kind: 'select', value: entry.gapBefore.unit, options: [{ value: 'bars', label: t('sheet.barsUnit') }, { value: 'sec', label: t('sheet.secondsUnit') }] },
         ],
         validate: (x) => {
           const n = Number(x['value']);
           const max = x['unit'] === 'bars' ? MAX_GAP_BARS : MAX_GAP_SEC;
-          return Number.isFinite(n) && n >= 0 && n <= max ? null : `Enter 0 to ${max} ${x['unit'] === 'bars' ? 'bars' : 'seconds'}.`;
+          return Number.isFinite(n) && n >= 0 && n <= max ? null : x['unit'] === 'bars' ? t('sheet.gapRangeBars', { max }) : t('sheet.gapRangeSeconds', { max });
         },
       });
       if (v) cmd.setGap(songId, { unit: v['unit'] === 'sec' ? 'sec' : 'bars', value: Number(v['value']) });
@@ -341,16 +343,16 @@ export function commands(ws: Workspace) {
     editTempoAt: async (outBeat: number) => {
       const bar = barStartAtOrBefore(sp.tempo, outBeat);
       const v = await prompt({
-        title: 'Tempo Change',
+        title: t('sheet.tempoChange'),
         fields: [
-          { key: 'bar', label: 'At bar:', kind: 'number', value: displayBar(bar), step: 1 },
-          { key: 'bpm', label: 'Tempo (bpm):', kind: 'number', value: segmentAt(sp.tempo, bar).bpm, min: MIN_BPM, max: MAX_BPM, step: 0.01 },
+          { key: 'bar', label: t('sheet.atBar'), kind: 'number', value: displayBar(bar), step: 1 },
+          { key: 'bpm', label: t('sheet.tempoBpm'), kind: 'number', value: segmentAt(sp.tempo, bar).bpm, min: MIN_BPM, max: MAX_BPM, step: 0.01 },
         ],
-        submitLabel: 'Set',
+        submitLabel: t('common.apply'),
         validate: (x) => {
           const n = Number(x['bpm']);
-          if (!Number.isFinite(n) || n < MIN_BPM || n > MAX_BPM) return `Enter a tempo between ${MIN_BPM} and ${MAX_BPM} bpm.`;
-          return Number.isInteger(Number(x['bar'])) ? null : 'Enter a whole bar number.';
+          if (!Number.isFinite(n) || n < MIN_BPM || n > MAX_BPM) return t('sheet.enterTempo', { min: MIN_BPM, max: MAX_BPM });
+          return Number.isInteger(Number(x['bar'])) ? null : t('sheet.enterWholeBar');
         },
       });
       if (!v) return;
@@ -382,18 +384,18 @@ export function commands(ws: Workspace) {
       // The source meter, or the Set's own in an empty Set.
       const meter = target ? segmentAt(target.tempo, target.bar) : set.tempo;
       const v = await prompt({
-        title: 'Time Signature',
+        title: t('sheet.timeSignature'),
         fields: [
-          { key: 'meter', label: 'Signature:', kind: 'text', value: signatureText(meter) },
-          { key: 'accents', label: 'Accents:', kind: 'accents', value: accentsText(accentsOf(meter)), groupStarts: (x) => parseSignature(x['meter'] ?? '')?.groupStarts ?? [] },
+          { key: 'meter', label: t('sheet.signature'), kind: 'text', value: signatureText(meter) },
+          { key: 'accents', label: t('sheet.accents'), kind: 'accents', value: accentsText(accentsOf(meter)), groupStarts: (x) => parseSignature(x['meter'] ?? '')?.groupStarts ?? [] },
         ],
-        submitLabel: 'Set',
+        submitLabel: t('common.apply'),
         // New beats start the accents from their default.
         update: (next, prev) => {
           const parsed = next['meter'] !== prev['meter'] ? parseSignature(next['meter'] ?? '') : null;
           return parsed ? { ...next, accents: accentsText(defaultAccents(parsed)) } : next;
         },
-        validate: (x) => (parseSignature(x['meter'] ?? '') ? null : 'Invalid Signature'),
+        validate: (x) => (parseSignature(x['meter'] ?? '') ? null : t('sheet.invalidSignature')),
       });
       const fields = v && meterFields(v['meter'] ?? '', parseAccents(v['accents'] ?? ''));
       if (!fields) return;
@@ -460,14 +462,13 @@ export function commands(ws: Workspace) {
       const tracks = cmd.clickTracks();
       if (tracks.length) setView({ type: 'mixAll', tracks, patch: { mute: cmd.clickOn() } });
     },
-    addTrack: (kind: TrackKind, index?: number) => dispatch({ type: 'track/add', kind, index, idSeed: newId() }),
+    addTrack: (kind: TrackKind, index?: number) => dispatch({ type: 'track/add', kind, index, name: trackNames()[kind], idSeed: newId() }),
     renameTrack: async (track: Track) => {
-      const v = await prompt({ title: 'Rename Track', fields: [{ key: 'name', label: 'Name:', kind: 'text', value: track.name }], submitLabel: 'Rename' });
+      const v = await prompt({ title: t('sheet.renameTrack'), fields: [{ key: 'name', label: t('common.name'), kind: 'text', value: track.name }], submitLabel: t('common.rename') });
       if (v) dispatch({ type: 'track/update', trackId: track.id, patch: { name: v['name'] } });
     },
     removeTrack: (track: Track) => dispatch({ type: 'track/remove', trackId: track.id }),
     moveTrack: (track: Track, by: -1 | 1) => dispatch({ type: 'track/move', trackId: track.id, toIndex: set.tracks.indexOf(track) + by }),
-    trackLabel: (kind: TrackKind) => TRACK_LABELS[kind],
 
     playheadSourceSec: () => {
       const at = sourceAt(sp, secToBeat(sp.tempo, transport.position));

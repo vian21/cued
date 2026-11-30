@@ -6,6 +6,7 @@
  * - views: per-Set window state (zoom, mix, panels), so a Set reopens as it was left.
  */
 import { type SetDoc, audioIdsOf, normalizeSet } from '../domain/set';
+import { CuedError } from '../errors';
 
 const DB_NAME = 'cued';
 const VERSION = 1;
@@ -38,7 +39,7 @@ function db(): Promise<IDBDatabase> {
       if (!d.objectStoreNames.contains('views')) d.createObjectStore('views');
     };
     req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error ?? new Error('Could not open local storage'));
+    req.onerror = () => reject(req.error ?? new CuedError('storageOpen', 'Could not open local storage'));
   });
   return opening;
 }
@@ -51,8 +52,8 @@ async function run<T>(store: StoreName, mode: IDBTransactionMode, fn: (s: IDBObj
     const tx = d.transaction(store, mode);
     const req = fn(tx.objectStore(store));
     tx.oncomplete = () => resolve(req ? req.result : (undefined as T));
-    tx.onerror = () => reject(tx.error ?? new Error('Local storage failed'));
-    tx.onabort = () => reject(tx.error ?? new Error('Local storage was aborted (is the disk full?)'));
+    tx.onerror = () => reject(tx.error ?? new CuedError('storageFailed', 'Local storage failed'));
+    tx.onabort = () => reject(tx.error ?? new CuedError('storageAborted', 'Local storage was aborted (is the disk full?)'));
   });
 }
 
@@ -86,8 +87,8 @@ export async function storeSet(doc: SetDoc, view: unknown, audio: ReadonlyMap<st
     if (view !== null) tx.objectStore('views').put(view, doc.id);
     tx.objectStore('sets').put({ id: doc.id, title: doc.title, updatedAt: Date.now(), songCount: doc.order.length, doc } satisfies SetRecord);
     tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error ?? new Error('Local storage failed'));
-    tx.onabort = () => reject(tx.error ?? new Error('Local storage was aborted (is the disk full?)'));
+    tx.onerror = () => reject(tx.error ?? new CuedError('storageFailed', 'Local storage failed'));
+    tx.onabort = () => reject(tx.error ?? new CuedError('storageAborted', 'Local storage was aborted (is the disk full?)'));
   });
 }
 
@@ -119,7 +120,7 @@ async function deleteAudioWhere(test: (record: AudioRecord, key: string) => bool
       cursor.continue();
     };
     tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error ?? new Error('Local storage failed'));
+    tx.onerror = () => reject(tx.error ?? new CuedError('storageFailed', 'Local storage failed'));
   });
 }
 

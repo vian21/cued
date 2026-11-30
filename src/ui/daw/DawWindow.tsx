@@ -13,6 +13,8 @@ import { beatToSec, secToBeat } from '../../domain/tempo';
 import { exportProblems } from '../../export/checks';
 import { loadView, saveView } from '../../storage/db';
 import { useAudioLibrary } from '../audioLibrary';
+import { t } from '../../i18n';
+import { errorText } from '../../i18n/text';
 import { useDialog } from '../Dialog';
 import { insertRecordings } from '../importAudio';
 import { SAMPLES_BASE, type SampleManifest, useSampleManifest } from '../sampleManifest';
@@ -88,11 +90,11 @@ export function DawWindow({ onClose }: { onClose: () => void }) {
 
   const insertFiles = useCallback(
     async (files: readonly File[], index: number, trackId?: string) => {
-      setImporting(files.length === 1 ? `Importing ${files[0]!.name}…` : `Importing ${files.length} files…`);
+      setImporting(files.length === 1 ? t('import.importingOne', { name: files[0]!.name }) : t('import.importingMany', { count: files.length }));
       try {
         await insertRecordings(files, set.id, index, dispatch, trackId);
       } catch (e) {
-        await prompt({ title: 'Import failed', message: e instanceof Error ? e.message : String(e), fields: [], submitLabel: 'OK' });
+        await prompt({ title: t('import.failed'), message: errorText(e), fields: [], submitLabel: t('common.ok') });
       } finally {
         setImporting(null);
       }

@@ -24,13 +24,3 @@ export function exportProblems(set: SetDoc, hasRecording: (audioId: string) => b
   }
   return problems;
 }
-
-/** A problem as a short value for the sheet: "Song 2 · No Sections". */
-export function problemLabel(p: ExportProblem): string {
-  switch (p.kind) {
-    case 'missingRecording':
-      return `${p.song} · Missing Recording`;
-    case 'noSections':
-      return `${p.song} · No Sections`;
-  }
-}

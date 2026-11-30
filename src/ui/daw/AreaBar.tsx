@@ -1,4 +1,6 @@
 /** Tracks area menu bar: File, Edit, Track, Functions, View menus; tools; Snap; Catch; zoom. */
+import { useTranslation } from 'react-i18next';
+import { LANGUAGES, LANGUAGE_NAMES, language, setLanguage, tip } from '../../i18n';
 import { commands } from './commands';
 import { Icon } from './icons';
 import { MenuTrigger } from './Menu';
@@ -10,6 +12,7 @@ export function AreaBar() {
   const ws = useWorkspace();
   const { view, setView, set } = ws;
   const cmd = commands(ws);
+  const { t } = useTranslation();
   const counts = new Set(Object.values(set.songs).map((d) => d.arrangement.defaultCountInBars));
   const defaultCountIn = counts.size === 1 ? [...counts][0] : null;
   const contentWidth = () => document.querySelector('.content')?.clientWidth ?? 1000;
@@ -17,105 +20,111 @@ export function AreaBar() {
   return (
     <div className="area-bar">
       <MenuTrigger
-        label="File"
+        label={t('menu.file')}
         entries={() => [
-          { label: 'Insert Audio File…', shortcut: '⇧⌘I', onSelect: () => void cmd.insertAudio(cmd.insertIndexAt(ws.playheadBeat)) },
+          { label: t('command.insertAudioFile'), shortcut: '⇧⌘I', onSelect: () => void cmd.insertAudio(cmd.insertIndexAt(ws.playheadBeat)) },
           { kind: 'separator' },
           {
             kind: 'submenu',
-            label: 'Export Project as',
+            label: t('command.exportProjectAs'),
             entries: [
               { label: '.cued', onSelect: () => void cmd.exportCued() },
-              { label: 'Ableton Live Set (.als)…', disabled: ws.set.order.length === 0, onSelect: () => void ws.exportAbleton() },
+              { label: t('command.exportAbleton'), disabled: ws.set.order.length === 0, onSelect: () => void ws.exportAbleton() },
             ],
           },
-          { label: 'Export All Tracks as Audio Files', shortcut: '⇧⌘E', disabled: ws.set.order.length === 0, onSelect: () => void ws.exportStems() },
-          { label: 'Bounce', shortcut: '⌘B', disabled: ws.set.order.length === 0, onSelect: () => void ws.bounce() },
+          { label: t('command.exportAllTracks'), shortcut: '⇧⌘E', disabled: ws.set.order.length === 0, onSelect: () => void ws.exportStems() },
+          { label: t('command.bounce'), shortcut: '⌘B', disabled: ws.set.order.length === 0, onSelect: () => void ws.bounce() },
         ]}
       />
       <MenuTrigger
-        label="Edit"
+        label={t('menu.edit')}
         entries={() => [
-          { label: 'Undo', shortcut: '⌘Z', onSelect: cmd.undo },
-          { label: 'Redo', shortcut: '⇧⌘Z', onSelect: cmd.redo },
+          { label: t('command.undo'), shortcut: '⌘Z', onSelect: cmd.undo },
+          { label: t('command.redo'), shortcut: '⇧⌘Z', onSelect: cmd.redo },
           { kind: 'separator' },
-          { label: 'Split Section at Playhead', shortcut: '⌘T', disabled: !cmd.canSplit(), onSelect: cmd.splitAtPlayhead },
-          { label: 'Duplicate', shortcut: '⌘D', disabled: !cmd.canDuplicate(), onSelect: cmd.duplicateSelected },
-          { label: 'Delete', shortcut: '⌫', disabled: !cmd.canDelete(), onSelect: cmd.deleteSelected },
+          { label: t('command.splitSectionAtPlayhead'), shortcut: '⌘T', disabled: !cmd.canSplit(), onSelect: cmd.splitAtPlayhead },
+          { label: t('command.duplicate'), shortcut: '⌘D', disabled: !cmd.canDuplicate(), onSelect: cmd.duplicateSelected },
+          { label: t('command.delete'), shortcut: '⌫', disabled: !cmd.canDelete(), onSelect: cmd.deleteSelected },
           { kind: 'separator' },
-          { label: 'Set Cycle to Selection', shortcut: '⌘U', disabled: view.selection?.kind !== 'item' && view.selection?.kind !== 'song', onSelect: cmd.cycleSelected },
+          { label: t('command.setCycleToSelection'), shortcut: '⌘U', disabled: view.selection?.kind !== 'item' && view.selection?.kind !== 'song', onSelect: cmd.cycleSelected },
         ]}
       />
       <MenuTrigger
-        label="Track"
+        label={t('menu.track')}
         entries={() => [
-          { kind: 'submenu', label: 'New Track', entries: newTrackEntries(cmd) },
+          { kind: 'submenu', label: t('command.newTrack'), entries: newTrackEntries(cmd) },
           { kind: 'separator' },
-          { label: 'New Song…', shortcut: '⌥⌘N', onSelect: () => void cmd.newSong(cmd.insertIndexAt(ws.playheadBeat)) },
-          { label: 'Insert Audio File…', shortcut: '⇧⌘I', onSelect: () => void cmd.insertAudio(cmd.insertIndexAt(ws.playheadBeat)) },
+          { label: t('command.newSong'), shortcut: '⌥⌘N', onSelect: () => void cmd.newSong(cmd.insertIndexAt(ws.playheadBeat)) },
+          { label: t('command.insertAudioFile'), shortcut: '⇧⌘I', onSelect: () => void cmd.insertAudio(cmd.insertIndexAt(ws.playheadBeat)) },
         ]}
       />
       <MenuTrigger
-        label="Functions"
+        label={t('menu.functions')}
         entries={() => [
           {
             kind: 'submenu',
-            label: 'Default Count-In (all Songs)',
+            label: t('command.defaultCountInAll'),
             entries: ([0, 1, 2] as const).map((n) => ({
-              label: n === 0 ? 'None' : `${n} bar${n > 1 ? 's' : ''}`,
+              label: n === 0 ? t('countIn.none') : t('common.bars', { count: n }),
               checked: defaultCountIn === n,
               onSelect: () => cmd.setDefaultCountIn(n),
             })),
           },
           { kind: 'separator' },
-          { label: 'Tempo Change at Playhead…', onSelect: () => void cmd.editTempoAt(ws.playheadBeat) },
-          { label: 'Time Signature at Playhead…', onSelect: () => void cmd.editSignatureAt(ws.playheadBeat) },
+          { label: t('command.tempoChangeAtPlayhead'), onSelect: () => void cmd.editTempoAt(ws.playheadBeat) },
+          { label: t('command.timeSignatureAtPlayhead'), onSelect: () => void cmd.editSignatureAt(ws.playheadBeat) },
           { kind: 'separator' },
           {
-            label: 'Reset Arrangement to Song Order',
+            label: t('command.resetArrangement'),
             disabled: !ws.currentSong,
             onSelect: () => ws.currentSong && cmd.resetArrangement(ws.currentSong.songId),
           },
         ]}
       />
       <MenuTrigger
-        label="View"
+        label={t('menu.view')}
         entries={() => [
-          { label: 'Global Tracks', shortcut: 'G', checked: view.showGlobalTracks, onSelect: () => setView({ type: 'toggle', key: 'showGlobalTracks' }) },
-          { label: 'Arrangement List', shortcut: 'B', checked: view.showPanel && view.panelTab === 'arrangement', onSelect: () => setView({ type: 'set', patch: { showPanel: true, panelTab: 'arrangement' } }) },
-          { label: 'Browser', checked: view.showPanel && view.panelTab === 'browser', onSelect: () => setView({ type: 'set', patch: { showPanel: true, panelTab: 'browser' } }) },
-          { label: 'Catch Playhead', checked: view.catchPlayhead, onSelect: () => setView({ type: 'toggle', key: 'catchPlayhead' }) },
+          { label: t('command.globalTracks'), shortcut: 'G', checked: view.showGlobalTracks, onSelect: () => setView({ type: 'toggle', key: 'showGlobalTracks' }) },
+          { label: t('command.arrangementList'), shortcut: 'B', checked: view.showPanel && view.panelTab === 'arrangement', onSelect: () => setView({ type: 'set', patch: { showPanel: true, panelTab: 'arrangement' } }) },
+          { label: t('command.browser'), checked: view.showPanel && view.panelTab === 'browser', onSelect: () => setView({ type: 'set', patch: { showPanel: true, panelTab: 'browser' } }) },
+          { label: t('command.catchPlayhead'), checked: view.catchPlayhead, onSelect: () => setView({ type: 'toggle', key: 'catchPlayhead' }) },
           { kind: 'separator' },
-          { label: 'Zoom In', shortcut: '⌘→', onSelect: cmd.zoomIn },
-          { label: 'Zoom Out', shortcut: '⌘←', onSelect: cmd.zoomOut },
-          { label: 'Zoom to Fit', shortcut: 'Z', onSelect: () => cmd.zoomToFit(contentWidth()) },
+          { label: t('command.zoomIn'), shortcut: '⌘→', onSelect: cmd.zoomIn },
+          { label: t('command.zoomOut'), shortcut: '⌘←', onSelect: cmd.zoomOut },
+          { label: t('command.zoomToFit'), shortcut: 'Z', onSelect: () => cmd.zoomToFit(contentWidth()) },
+          { kind: 'separator' },
+          {
+            kind: 'submenu',
+            label: t('command.language'),
+            entries: LANGUAGES.map((lang) => ({ label: LANGUAGE_NAMES[lang], checked: language() === lang, onSelect: () => setLanguage(lang) })),
+          },
         ]}
       />
       <span className="sep" />
 
-      <div className="group tool-group" role="radiogroup" aria-label="Tool">
-        <button className={`btn${view.tool === 'pointer' ? ' on' : ''}`} title="Pointer tool (T)" onClick={() => setView({ type: 'set', patch: { tool: 'pointer' } })}>
+      <div className="group tool-group" role="radiogroup" aria-label={t('tools.tool')}>
+        <button className={`btn${view.tool === 'pointer' ? ' on' : ''}`} title={tip(t('tools.pointer'), 'T')} onClick={() => setView({ type: 'set', patch: { tool: 'pointer' } })}>
           <Icon.pointer />
         </button>
-        <button className={`btn${view.tool === 'scissors' ? ' on' : ''}`} title="Scissors (T)" onClick={() => setView({ type: 'set', patch: { tool: 'scissors' } })}>
+        <button className={`btn${view.tool === 'scissors' ? ' on' : ''}`} title={tip(t('tools.scissors'), 'T')} onClick={() => setView({ type: 'set', patch: { tool: 'scissors' } })}>
           <Icon.scissors />
         </button>
       </div>
 
       <label>
-        Snap
+        {t('tools.snap')}
         <select className="select" value={view.snap} onChange={(e) => setView({ type: 'set', patch: { snap: e.target.value as 'bar' | 'beat' } })}>
-          <option value="bar">Bar</option>
-          <option value="beat">Beat</option>
+          <option value="bar">{t('tools.bar')}</option>
+          <option value="beat">{t('tools.beat')}</option>
         </select>
       </label>
 
-      <button className={`btn${view.catchPlayhead ? ' on blue' : ''}`} title="Catch Playhead" onClick={() => setView({ type: 'toggle', key: 'catchPlayhead' })} style={{ height: 22 }}>
-        Catch
+      <button className={`btn${view.catchPlayhead ? ' on blue' : ''}`} title={t('command.catchPlayhead')} onClick={() => setView({ type: 'toggle', key: 'catchPlayhead' })} style={{ height: 22 }}>
+        {t('tools.catch')}
       </button>
 
       <span className="spacer" />
-      <label title="Horizontal zoom">
+      <label title={t('tools.horizontalZoom')}>
         <input
           className="zoom"
           type="range"

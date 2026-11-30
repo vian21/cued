@@ -5,6 +5,7 @@
  */
 import { type ReactNode, createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useTranslation } from 'react-i18next';
 import { accentsText, nextAccent, parseAccents } from '../domain/meter';
 
 export type Field =
@@ -71,6 +72,7 @@ export function useDialog() {
 }
 
 function Sheet({ spec, onClose }: { spec: PromptSpec; onClose: (values: Values | null) => void }) {
+  const { t } = useTranslation();
   const [values, setValues] = useState<Values>(() => Object.fromEntries(spec.fields.flatMap((f) => (f.kind === 'computed' ? [] : [[f.key, String(f.value)]]))));
   const [error, setError] = useState<string | null>(null);
   const change = (key: string, value: string) => {
@@ -176,10 +178,10 @@ function Sheet({ spec, onClose }: { spec: PromptSpec; onClose: (values: Values |
         {error && <p className="error">{error}</p>}
         <div className="sheet-actions">
           <button type="button" className="btn" onClick={() => onClose(null)}>
-            Cancel
+            {t('common.cancel')}
           </button>
           <button type="submit" className="btn default">
-            {spec.submitLabel ?? 'OK'}
+            {spec.submitLabel ?? t('common.ok')}
           </button>
         </div>
       </form>
@@ -190,17 +192,18 @@ function Sheet({ spec, onClose }: { spec: PromptSpec; onClose: (values: Values |
 
 /** One dot per pulse: white when accented, grey when plain, a ring when silent. */
 function AccentDots({ value, groupStarts: starts, onChange }: { value: string; groupStarts?: readonly number[]; onChange: (value: string) => void }) {
+  const { t } = useTranslation();
   const accents = parseAccents(value);
   const groupStarts = new Set(starts);
   return (
-    <span className="accent-dots" role="group" aria-label="Accents">
+    <span className="accent-dots" role="group" aria-label={t('sheet.accentDots')}>
       {accents.map((a, i) => (
         <button
           key={i}
           type="button"
           className={`accent-dot ${a}${i > 0 && groupStarts.has(i) ? ' group-start' : ''}`}
-          aria-label={`Pulse ${i + 1}: ${a === 'strong' ? 'Accent' : a === 'off' ? 'Off' : 'Normal'}`}
-          title={`Pulse ${i + 1}`}
+          aria-label={t('sheet.pulseState', { n: i + 1, state: t(a === 'strong' ? 'sheet.accentStrong' : a === 'off' ? 'sheet.accentOff' : 'sheet.accentNormal') })}
+          title={t('sheet.pulse', { n: i + 1 })}
           onClick={() => onChange(accentsText(accents.map((x, j) => (j === i ? nextAccent(x) : x))))}
         />
       ))}

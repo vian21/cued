@@ -1,6 +1,8 @@
 /** App shell: the start screen, then the main window for the open Set. */
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import type { SetDoc } from '../domain/set';
+import { errorText } from '../i18n/text';
 import { asNewSet, isCuedFile, unpackSet } from '../storage/cuedFile';
 import { pruneAudio, saveSet, storeSet } from '../storage/db';
 import { ensureAudio } from './audioLibrary';
@@ -23,6 +25,7 @@ function Shell() {
   const [open, setOpen] = useState<SetDoc | null>(null);
   const [opening, setOpening] = useState(false);
   const { prompt } = useDialog();
+  const { t } = useTranslation();
 
   const openSet = useCallback(async (doc: SetDoc, isNew: boolean) => {
     if (isNew) await saveSet(doc);
@@ -40,12 +43,12 @@ function Shell() {
         await storeSet(doc, view === null ? null : savedViewOf(view as object), audio);
         await openSet(doc, false);
       } catch (e) {
-        await prompt({ title: 'Open Failed', message: e instanceof Error ? e.message : String(e), fields: [], submitLabel: 'OK' });
+        await prompt({ title: t('start.openFailed'), message: errorText(e), fields: [], submitLabel: t('common.ok') });
       } finally {
         setOpening(false);
       }
     },
-    [openSet, prompt],
+    [openSet, prompt, t],
   );
   useCuedFileDrop(opening ? null : openFile);
 
@@ -62,7 +65,7 @@ function Shell() {
       )}
       {opening && (
         <div className="importing" role="status">
-          Opening…
+          {t('start.opening')}
         </div>
       )}
     </>

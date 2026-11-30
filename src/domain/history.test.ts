@@ -23,7 +23,7 @@ describe('project reducer + history', () => {
     const { song, arrangement } = doc(h);
     expect(song.sections).toHaveLength(4);
     expect(arrangement.items.map((i) => i.sectionId)).toEqual(song.sections.map((s) => s.id));
-    expect(h.notice).toMatch(/1 arrangement item updated/);
+    expect(h.notice).toMatchObject({ kind: 'sectionSplit', itemsUpdated: 1 });
   });
 
   it('survives cut edits after arranging and undoes them exactly', () => {
@@ -42,7 +42,7 @@ describe('project reducer + history', () => {
 
     // Split the Chorus. Both uses of it become left/right pairs.
     h = run([{ type: 'cut/add', songId: 'song', beat: 48, idSeed: 'f' }], h);
-    expect(h.notice).toBe('Split Chorus · 2 arrangement items updated');
+    expect(h.notice).toEqual({ kind: 'sectionSplit', section: 'Chorus', itemsUpdated: 2 });
     const afterSplit = projectArrangement(doc(h).song, doc(h).arrangement);
     expect(afterSplit.totalBeats).toBe(beforeTotal);
 
