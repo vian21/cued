@@ -4,6 +4,7 @@
  * Positions are output beats on the Set timeline unless named otherwise.
  */
 import type { CountInBars } from '../../domain/arrangement';
+import { type MeterFields, accentsOf, accentsText, defaultAccents, meterFields, parseAccents, parseSignature, signatureText } from '../../domain/meter';
 import { SONG_KEYS } from '../../domain/keys';
 import type { Action } from '../../domain/project';
 import { addTap, tapBpm } from '../../domain/tapTempo';
@@ -14,7 +15,6 @@ import { type SectionType, SECTION_TYPES, defaultSectionName, sectionTypeLabel }
 import { MAX_SONG_BEATS, getSection, hasAudio, sectionRange } from '../../domain/song';
 import { itemSpan, songAt, songSpan, sourceAt, sourceNear } from '../../domain/setProjection';
 import {
-  BEAT_UNITS,
   MAX_BPM,
   MIN_BPM,
   barBeatAt,
@@ -23,7 +23,6 @@ import {
   beatAfterBars,
   beatAtBar,
   beatToSec,
-  beatUnitOf,
   nearestBarLine,
   removeTempoChange,
   secToBeat,
@@ -40,8 +39,6 @@ import type { Workspace } from './workspace';
 let taps: number[] = [];
 let tapRun = '';
 
-const NOTE_VALUES: Record<number, string> = { 2: 'Half note', 4: 'Quarter note', 8: 'Eighth note', 16: 'Sixteenth note' };
-
 /** m:ss */
 export function formatDuration(sec: number): string {
   if (!Number.isFinite(sec) || sec < 0) return '–';
@@ -53,8 +50,8 @@ interface SongSheetValues {
   title: string;
   bars: number;
   bpm: number;
-  beatsPerBar: number;
-  beatUnit: number;
+  /** The opening meter, edited as a time signature. */
+  meter: MeterFields;
   key: string | null;
   /** Length of the Song's recording; null for a Song without one, whose length is set in bars. */
   recordingSec: number | null;
@@ -68,10 +65,11 @@ interface SongSheetValues {
 function songSheet(title: string, submitLabel: string, init: SongSheetValues): PromptSpec {
   const rec = init.recordingSec;
   const bars: PromptSpec['fields'] = rec === null ? [{ key: 'bars', label: 'Length (bars):', kind: 'number', value: init.bars, min: 1, max: MAX_SONG_BEATS / 16, step: 1 }] : [];
+  const beats = (x: Record<string, string>) => parseSignature(x['sig'] ?? '')?.beatsPerBar ?? NaN;
   const duration: PromptSpec['fields'][number] =
     rec === null
-      ? { key: 'duration', label: 'Duration:', kind: 'computed', compute: (x) => formatDuration((Number(x['bars']) * Number(x['beats']) * 60) / Number(x['bpm'])) }
-      : { key: 'duration', label: 'Length:', kind: 'computed', compute: (x) => `${formatDuration(rec)} · ${Math.round((rec * Number(x['bpm'])) / 60 / Number(x['beats']))} bars` };
+      ? { key: 'duration', label: 'Duration:', kind: 'computed', compute: (x) => formatDuration((Number(x['bars']) * beats(x) * 60) / Number(x['bpm'])) }
+      : { key: 'duration', label: 'Length:', kind: 'computed', compute: (x) => `${formatDuration(rec)} · ${Math.round((rec * Number(x['bpm'])) / 60 / beats(x))} bars` };
   return {
     title,
     submitLabel,
@@ -79,19 +77,17 @@ function songSheet(title: string, submitLabel: string, init: SongSheetValues): P
       { key: 'title', label: 'Name:', kind: 'text', value: init.title },
       ...bars,
       { key: 'bpm', label: 'Tempo (bpm):', kind: 'number', value: init.bpm, min: MIN_BPM, max: MAX_BPM, step: 1 },
-      { key: 'beats', label: 'Beats per bar:', kind: 'number', value: init.beatsPerBar, min: 1, max: 16, step: 1 },
+      { key: 'sig', label: 'Signature:', kind: 'text', value: signatureText(init.meter) },
       duration,
-      { key: 'unit', label: 'Beat:', kind: 'select', value: String(init.beatUnit), options: BEAT_UNITS.map((u) => ({ value: String(u), label: `${NOTE_VALUES[u]} (/${u})` })) },
       { key: 'key', label: 'Key:', kind: 'select', value: init.key ?? '', options: [{ value: '', label: 'Not Set' }, ...SONG_KEYS.map((k) => ({ value: k, label: k }))] },
     ],
     validate: (x) => {
       const bars = Number(x['bars'] ?? 1);
       const bpm = Number(x['bpm']);
-      const beats = Number(x['beats']);
       if (!x['title']?.trim()) return 'Enter a name.';
-      if (!Number.isInteger(bars) || bars < 1 || bars * beats > MAX_SONG_BEATS) return 'Enter a whole number of bars.';
-      if (!Number.isFinite(bpm) || bpm < MIN_BPM || bpm > MAX_BPM) return `Enter a tempo between ${MIN_BPM} and ${MAX_BPM} bpm.`;
-      return Number.isInteger(beats) && beats >= 1 && beats <= 16 ? null : 'Enter 1 to 16 beats per bar.';
+      if (!parseSignature(x['sig'] ?? '')) return 'Invalid Signature';
+      if (!Number.isInteger(bars) || bars < 1 || bars * beats(x) > MAX_SONG_BEATS) return 'Enter a whole number of bars.';
+      return Number.isFinite(bpm) && bpm >= MIN_BPM && bpm <= MAX_BPM ? null : `Enter a tempo between ${MIN_BPM} and ${MAX_BPM} bpm.`;
     },
   };
 }
@@ -101,7 +97,7 @@ function songFields(v: Record<string, string>) {
     title: v['title']!.trim(),
     bars: Number(v['bars'] ?? 0),
     key: v['key'] || null,
-    opening: { bpm: Number(v['bpm']), beatsPerBar: Number(v['beats']), beatUnit: Number(v['unit']) },
+    opening: { bpm: Number(v['bpm']), ...meterFields(v['sig'] ?? '')! },
   };
 }
 
@@ -251,7 +247,8 @@ export function commands(ws: Workspace) {
         songSheet('New Song', 'Create', {
           title: `Song ${set.order.length + 1}`,
           bars: 64,
-          ...set.tempo,
+          bpm: set.tempo.bpm,
+          meter: set.tempo,
           key: set.key,
           recordingSec: null,
         }),
@@ -272,8 +269,7 @@ export function commands(ws: Workspace) {
           title: s.title,
           bars: Math.round((s.endBeat - s.startBeat) / last.beatsPerBar),
           bpm: first.bpm,
-          beatsPerBar: first.beatsPerBar,
-          beatUnit: beatUnitOf(first),
+          meter: first,
           key: s.key,
           recordingSec: hasAudio(s) ? beatToSec(s.tempo, s.endBeat) - beatToSec(s.tempo, s.startBeat) : null,
         }),
@@ -347,7 +343,7 @@ export function commands(ws: Workspace) {
       const target = sourceBarAt(beatAtBar(sp.tempo, Number(v['bar'])));
       if (!target) return;
       const seg = segmentAt(target.tempo, target.bar);
-      dispatch({ type: 'song/setTempo', songId: target.songId, tempo: setTempoChange(target.tempo, target.bar, Number(v['bpm']), seg.beatsPerBar, beatUnitOf(seg)) });
+      dispatch({ type: 'song/setTempo', songId: target.songId, tempo: setTempoChange(target.tempo, target.bar, Number(v['bpm']), seg.beatsPerBar, seg) });
     },
     /** The Song tempo change heard at `outBeat`, when it is not the Song's opening tempo. */
     tempoChangeAt: (outBeat: number) => {
@@ -360,28 +356,35 @@ export function commands(ws: Workspace) {
       const change = cmd.tempoChangeAt(outBeat);
       if (change) dispatch({ type: 'song/setTempo', songId: change.songId, tempo: removeTempoChange(change.tempo, change.startBeat) });
     },
+    /**
+     * Time Signature at the bar holding `outBeat`, typed plain (`7/8`) or in
+     * metr shorthand (`2+2+3`), and the click's accent on each pulse.
+     */
     editSignatureAt: async (outBeat: number) => {
-      const bar = barStartAtOrBefore(sp.tempo, outBeat);
-      const seg = segmentAt(sp.tempo, bar);
+      const empty = set.order.length === 0;
+      const target = empty ? null : sourceBarAt(barStartAtOrBefore(sp.tempo, outBeat));
+      if (!empty && !target) return;
+      // The source meter, or the Set's own in an empty Set.
+      const meter = target ? segmentAt(target.tempo, target.bar) : set.tempo;
       const v = await prompt({
         title: 'Time Signature',
         fields: [
-          { key: 'bar', label: 'At bar:', kind: 'number', value: displayBar(bar), step: 1 },
-          { key: 'beats', label: 'Beats per bar:', kind: 'number', value: seg.beatsPerBar, min: 1, max: 16, step: 1 },
-          { key: 'unit', label: 'Beat:', kind: 'select', value: String(beatUnitOf(seg)), options: BEAT_UNITS.map((u) => ({ value: String(u), label: `${NOTE_VALUES[u]} (/${u})` })) },
+          { key: 'meter', label: 'Signature:', kind: 'text', value: signatureText(meter) },
+          { key: 'accents', label: 'Accents:', kind: 'accents', value: accentsText(accentsOf(meter)), groupStarts: (x) => parseSignature(x['meter'] ?? '')?.groupStarts ?? [] },
         ],
         submitLabel: 'Set',
-        validate: (x) => {
-          const n = Number(x['beats']);
-          return Number.isInteger(n) && n >= 1 && n <= 16 ? null : 'Enter 1 to 16 beats per bar.';
+        // New beats start the accents from their default.
+        update: (next, prev) => {
+          const parsed = next['meter'] !== prev['meter'] ? parseSignature(next['meter'] ?? '') : null;
+          return parsed ? { ...next, accents: accentsText(defaultAccents(parsed)) } : next;
         },
+        validate: (x) => (parseSignature(x['meter'] ?? '') ? null : 'Invalid Signature'),
       });
-      if (!v) return;
-      if (set.order.length === 0) return dispatch({ type: 'set/setTempo', tempo: { ...set.tempo, beatsPerBar: Number(v['beats']), beatUnit: Number(v['unit']) } });
-      const target = sourceBarAt(beatAtBar(sp.tempo, Number(v['bar'])));
-      if (!target) return;
+      const fields = v && meterFields(v['meter'] ?? '', parseAccents(v['accents'] ?? ''));
+      if (!fields) return;
+      if (!target) return dispatch({ type: 'set/setTempo', tempo: { bpm: set.tempo.bpm, ...fields } });
       const src = segmentAt(target.tempo, target.bar);
-      dispatch({ type: 'song/setTempo', songId: target.songId, tempo: setTempoChange(target.tempo, target.bar, src.bpm, Number(v['beats']), Number(v['unit'])) });
+      dispatch({ type: 'song/setTempo', songId: target.songId, tempo: setTempoChange(target.tempo, target.bar, src.bpm, fields.beatsPerBar, fields) });
     },
     /** Takes back a meter change: the bar keeps the previous meter (and the change goes when its tempo matches too). */
     removeSignatureAt: (outBeat: number) => {
@@ -393,7 +396,7 @@ export function commands(ws: Workspace) {
       const tempo =
         seg.bpm === prev.bpm
           ? removeTempoChange(change.tempo, change.startBeat)
-          : setTempoChange(change.tempo, change.startBeat, seg.bpm, prev.beatsPerBar, beatUnitOf(prev));
+          : setTempoChange(change.tempo, change.startBeat, seg.bpm, prev.beatsPerBar, prev);
       dispatch({ type: 'song/setTempo', songId: change.songId, tempo });
     },
     /** Sets the tempo heard at `outBeat`: that tempo segment of the Song there, or the Set tempo in an empty Set. */

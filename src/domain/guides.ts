@@ -13,7 +13,8 @@ import type { CueKind } from './arrangement';
 import type { SetDoc } from './set';
 import type { SetProjection } from './setProjection';
 import { type Song, getSection } from './song';
-import { barLines, segmentAt } from './tempo';
+import { barPulses } from './meter';
+import { type TempoMap, barLines, barStartAtOrBefore, segmentAt } from './tempo';
 
 export type GuideSample =
   | { kind: 'section'; name: string; type: SectionType }
@@ -33,7 +34,7 @@ export function guideSchedule(song: Song, projection: Projection): GuideEvent[] 
   if (totalBeats <= 0) return events;
 
   const bars = new Set(barLines(tempo, 0, totalBeats));
-  for (let b = 0; b < totalBeats; b++) events.push({ lane: 'metronome', outBeat: b, accent: bars.has(b) });
+  for (const c of clicksIn(tempo, 0, totalBeats)) events.push({ lane: 'metronome', ...c });
 
   for (const c of projection.countIns) {
     const section = getSection(song, c.sectionId);
@@ -63,6 +64,21 @@ function cueSample(kind: CueKind, key: string): GuideSample {
   return { kind: 'cue', cue: key };
 }
 
+/**
+ * The clicks in [from, to): every pulse of every bar (tuplet pulses included),
+ * accented or plain by the meter there; silent pulses have none.
+ */
+export function clicksIn(tempo: TempoMap, from: number, to: number): { outBeat: number; accent: boolean }[] {
+  const clicks: { outBeat: number; accent: boolean }[] = [];
+  for (const bar of barLines(tempo, barStartAtOrBefore(tempo, from), to)) {
+    for (const p of barPulses(segmentAt(tempo, bar))) {
+      const outBeat = bar + p.at;
+      if (outBeat >= from && outBeat < to && p.accent !== 'off') clicks.push({ outBeat, accent: p.accent === 'strong' });
+    }
+  }
+  return clicks;
+}
+
 const startOf = (e: GuideEvent) => (e.lane === 'drone' ? e.startBeat : e.outBeat);
 
 /**
@@ -85,12 +101,9 @@ export function setGuideSchedule(set: SetDoc, sp: SetProjection, endBeat = sp.to
     const gap = set.order.find((e) => e.songId === span.songId)?.gapBefore;
     return gap?.unit === 'sec' && span.startBeat > span.gapStartBeat ? [[span.gapStartBeat, span.startBeat] as const] : [];
   });
-  const bars = new Set(barLines(sp.tempo, 0, endBeat));
-  const clicks: GuideEvent[] = [];
-  for (let b = 0; b < endBeat; b++) {
-    if (pauses.some(([from, to]) => b >= from && b < to)) continue;
-    clicks.push({ lane: 'metronome', outBeat: b, accent: bars.has(b) });
-  }
+  const clicks: GuideEvent[] = clicksIn(sp.tempo, 0, endBeat)
+    .filter((c) => !pauses.some(([from, to]) => c.outBeat >= from && c.outBeat < to))
+    .map((c) => ({ lane: 'metronome', ...c }));
   // An empty Set drones in the Set's key for as long as it plays.
   const root = sp.songs.length === 0 ? droneRoot(set.key) : null;
   const drone: GuideEvent[] = root && endBeat > 0 ? [{ lane: 'drone', startBeat: 0, endBeat, root }] : [];

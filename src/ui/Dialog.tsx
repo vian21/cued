@@ -5,11 +5,18 @@
  */
 import { type ReactNode, createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { accentsText, nextAccent, parseAccents } from '../domain/meter';
 
 export type Field =
   | { key: string; label: string; kind: 'text'; value: string; placeholder?: string }
   | { key: string; label: string; kind: 'number'; value: number; min?: number; max?: number; step?: number; suffix?: string }
   | { key: string; label: string; kind: 'select'; value: string; options: Array<{ value: string; label: string }> }
+  /**
+   * The pulses of a bar as dots, like the Quad Cortex metronome; clicking a dot
+   * cycles plain, accented, silent. The value is accent text (meter.ts), and
+   * `groupStarts` puts a gap before the pulses that start a group.
+   */
+  | { key: string; label: string; kind: 'accents'; value: string; groupStarts?: (values: Record<string, string>) => readonly number[] }
   /** A check box with its own text beside it; its value is "true" or "false". */
   | { key: string; label: string; kind: 'checkbox'; value: boolean; text: string }
   /** Read-only text worked out from the other fields as they are typed, e.g. a duration. Not part of the values. */
@@ -103,11 +110,16 @@ function Sheet({ spec, onClose }: { spec: PromptSpec; onClose: (values: Values |
           </ul>
         )}
         <div className="sheet-fields">
-          {spec.fields.map((f, i) => (
-            <label key={f.key} className="sheet-row">
+          {spec.fields.map((f, i) => {
+            // A label activates its first control when clicked; a row of beat dots must not.
+            const Row = f.kind === 'accents' ? 'div' : 'label';
+            return (
+            <Row key={f.key} className="sheet-row">
               <span>{f.label}</span>
               {f.kind === 'computed' ? (
                 <output className="sheet-computed">{f.compute(values)}</output>
+              ) : f.kind === 'accents' ? (
+                <AccentDots value={values[f.key] ?? ''} groupStarts={f.groupStarts?.(values)} onChange={(v) => change(f.key, v)} />
               ) : f.kind === 'checkbox' ? (
                 <span className="sheet-check">
                   <input
@@ -151,8 +163,9 @@ function Sheet({ spec, onClose }: { spec: PromptSpec; onClose: (values: Values |
                   {f.kind === 'number' && f.suffix && <span className="muted">{f.suffix}</span>}
                 </span>
               )}
-            </label>
-          ))}
+            </Row>
+            );
+          })}
         </div>
         {error && <p className="error">{error}</p>}
         <div className="sheet-actions">
@@ -166,5 +179,25 @@ function Sheet({ spec, onClose }: { spec: PromptSpec; onClose: (values: Values |
       </form>
     </div>,
     document.body,
+  );
+}
+
+/** One dot per pulse: white when accented, grey when plain, a ring when silent. */
+function AccentDots({ value, groupStarts: starts, onChange }: { value: string; groupStarts?: readonly number[]; onChange: (value: string) => void }) {
+  const accents = parseAccents(value);
+  const groupStarts = new Set(starts);
+  return (
+    <span className="accent-dots" role="group" aria-label="Accents">
+      {accents.map((a, i) => (
+        <button
+          key={i}
+          type="button"
+          className={`accent-dot ${a}${i > 0 && groupStarts.has(i) ? ' group-start' : ''}`}
+          aria-label={`Pulse ${i + 1}: ${a === 'strong' ? 'Accent' : a === 'off' ? 'Off' : 'Normal'}`}
+          title={`Pulse ${i + 1}`}
+          onClick={() => onChange(accentsText(accents.map((x, j) => (j === i ? nextAccent(x) : x))))}
+        />
+      ))}
+    </span>
   );
 }

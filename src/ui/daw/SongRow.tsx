@@ -7,7 +7,8 @@
  * - Double-click or right-click empty space to add a Song there; it needs no recording.
  */
 import { useMemo, useRef, useState } from 'react';
-import { meterText, segmentAt } from '../../domain/tempo';
+import { segmentAt } from '../../domain/tempo';
+import { meterText } from '../../domain/meter';
 import { commands } from './commands';
 import { useContextMenu } from './Menu';
 import { songMenu } from './menus';

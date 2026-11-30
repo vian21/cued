@@ -10,7 +10,8 @@
  */
 import { type CountIn, type Placement, type ProjectedCue, type Projection, projectArrangement } from './projection';
 import { type SetDoc, setTempoMap } from './set';
-import { type TempoMap, type TempoSegment, beatUnitOf, segmentAt } from './tempo';
+import { type TempoMap, type TempoSegment, segmentAt } from './tempo';
+import { sameMeter } from './meter';
 
 export interface SongSpan {
   songId: string;
@@ -48,7 +49,7 @@ export function projectSet(set: SetDoc): SetProjection {
 
   const push = (seg: TempoSegment) => {
     const prev = segments[segments.length - 1];
-    if (prev && prev.bpm === seg.bpm && prev.beatsPerBar === seg.beatsPerBar && beatUnitOf(prev) === beatUnitOf(seg)) return;
+    if (prev && prev.bpm === seg.bpm && sameMeter(prev, seg)) return;
     segments.push(seg);
   };
 
