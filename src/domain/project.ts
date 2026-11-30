@@ -339,18 +339,10 @@ function reduceSong(state: SetDoc, action: SongAction): ReduceResult {
     }
 
     case 'cut/add': {
-      const ids = idFactory(action.idSeed);
-      const split = addCut(song, action.beat, ids());
-      if (!split) return ok(state);
-      const left = sectionRange(split.song, split.leftId)!;
-      const right = sectionRange(split.song, split.rightId)!;
-      const repair = repairAfterSplit(
-        arrangement,
-        { leftId: split.leftId, rightId: split.rightId, leftBeats: left.endBeat - left.startBeat, rightBeats: right.endBeat - right.startBeat },
-        ids,
-      );
-      const section = getSection(song, split.leftId)?.name ?? null;
-      return put({ song: split.song, arrangement: repair.arrangement }, { kind: 'sectionSplit', section, itemsUpdated: repair.changed });
+      const cut = cutSection(doc, action.beat, idFactory(action.idSeed));
+      if (!cut) return ok(state);
+      const section = getSection(song, cut.leftId)?.name ?? null;
+      return put(cut.doc, { kind: 'sectionSplit', section, itemsUpdated: cut.changed });
     }
     case 'cut/move':
       return put({ ...doc, song: moveCut(song, action.sectionId, action.beat) });
@@ -527,16 +519,9 @@ function reduceSong(state: SetDoc, action: SongAction): ReduceResult {
       let current: SongDoc = doc;
       // The new Song starts at a Cut Marker, so cut there first if needed.
       if (!song.sections.some((s) => s.startBeat === beat)) {
-        const split = addCut(song, beat, ids());
-        if (!split) return ok(state);
-        const left = sectionRange(split.song, split.leftId)!;
-        const right = sectionRange(split.song, split.rightId)!;
-        const repair = repairAfterSplit(
-          arrangement,
-          { leftId: split.leftId, rightId: split.rightId, leftBeats: left.endBeat - left.startBeat, rightBeats: right.endBeat - right.startBeat },
-          ids,
-        );
-        current = { song: split.song, arrangement: repair.arrangement };
+        const cut = cutSection(doc, beat, ids);
+        if (!cut) return ok(state);
+        current = cut.doc;
       }
       const parts = splitSong(current.song, beat, action.newSongId, `${song.title} (2)`);
       if (!parts) return ok(state);
@@ -570,6 +555,24 @@ function withItems(song: Song, arrangement: Arrangement, makeId: () => string): 
 function rangeBeats(song: Song, sectionId: SectionId): number {
   const r = sectionRange(song, sectionId);
   return r ? r.endBeat - r.startBeat : 0;
+}
+
+/**
+ * Places a Cut Marker at `beat` and keeps the Arrangement in step: every item
+ * of the cut Section becomes one item per half (repairAfterSplit). Null when no
+ * cut is possible there.
+ */
+function cutSection(doc: SongDoc, beat: number, ids: () => string): { doc: SongDoc; leftId: SectionId; changed: number } | null {
+  const split = addCut(doc.song, beat, ids());
+  if (!split) return null;
+  const left = sectionRange(split.song, split.leftId)!;
+  const right = sectionRange(split.song, split.rightId)!;
+  const repair = repairAfterSplit(
+    doc.arrangement,
+    { leftId: split.leftId, rightId: split.rightId, leftBeats: left.endBeat - left.startBeat, rightBeats: right.endBeat - right.startBeat },
+    ids,
+  );
+  return { doc: { song: split.song, arrangement: repair.arrangement }, leftId: split.leftId, changed: repair.changed };
 }
 
 function ok(state: SetDoc): ReduceResult {
