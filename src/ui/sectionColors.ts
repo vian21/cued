@@ -38,6 +38,8 @@ const BY_TYPE: Record<SectionType, keyof typeof PALETTE> = {
   acapella: 'magenta',
   rap: 'lime',
   exhortation: 'green',
+  'key-change-up': 'orange',
+  'key-change-down': 'violet',
   ending: 'indigo',
   outro: 'teal',
 };

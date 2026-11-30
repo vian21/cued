@@ -17,6 +17,8 @@ export const SECTION_TYPES = [
   'acapella',
   'rap',
   'exhortation',
+  'key-change-up',
+  'key-change-down',
   'ending',
   'outro',
 ] as const;
@@ -41,6 +43,8 @@ const LABELS: Record<SectionType, string> = {
   acapella: 'Acapella',
   rap: 'Rap',
   exhortation: 'Exhortation',
+  'key-change-up': 'Key Change Up',
+  'key-change-down': 'Key Change Down',
   ending: 'Ending',
   outro: 'Outro',
 };

@@ -14,8 +14,10 @@ export type Selection =
   | { kind: 'cue'; id: string; songId: string }
   /** The spoken Count-In before an Arrangement Item, on a Guide Vocal Track. */
   | { kind: 'countIn'; id: string; songId: string }
-  /** A Song's region on a Click or Drone Track. It follows the Song's settings, so it cannot be deleted. */
+  /** A Song's region on a Click Track. It follows the Song's settings, so it cannot be deleted. */
   | { kind: 'region'; trackId: string; songId: string }
+  /** One Drone region: a stretch of the Song that drones, in its own or the Song's key. */
+  | { kind: 'drone'; id: string; songId: string }
   | { kind: 'song'; id: string }
   | null;
 

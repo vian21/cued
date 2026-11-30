@@ -26,6 +26,16 @@ describe('guide schedule', () => {
     ]);
   });
 
+  it('counts every beat of the bar in 3/4 and 6/8', () => {
+    const counts = (beatsPerBar: number, beatUnit?: number) => {
+      const tempo = { originSec: 0, segments: [{ startBeat: 0, bpm: 120, beatsPerBar, ...(beatUnit ? { beatUnit } : {}) }] };
+      const s = songWithSections([['verse', 2], ['chorus', 2]], tempo);
+      return guide(guideSchedule(s, projectArrangement(s, arrangement)));
+    };
+    expect(counts(3).slice(0, 3)).toEqual([[0, 'Verse'], [1, 2], [2, 3]]);
+    expect(counts(6, 8).slice(0, 6)).toEqual([[0, 'Verse'], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6]]);
+  });
+
   it('says the name a bar early for a 2-bar Count-In', () => {
     const twoBar = updateItem(arrangement, 'i0', { countInBars: 2 });
     const events = guideSchedule(song, projectArrangement(song, { ...twoBar, defaultCountInBars: 0 }));
@@ -41,10 +51,40 @@ describe('guide schedule', () => {
     expect(guide(events)).toContainEqual([16, 'all-in']);
   });
 
+  it('says a Key Change Dynamic Cue in its bar, then counts 1, 2, 3, 4 in the next', () => {
+    const at = (cue: string, atBeat: number) => ({
+      ...arrangement,
+      items: arrangement.items.map((i, k) => (k === 1 ? { ...i, cues: [{ id: 'c', cue, atBeat }] } : i)),
+    });
+    const after = (a: typeof arrangement) => guide(guideSchedule(song, projectArrangement(song, a))).filter(([beat]) => (beat as number) >= 12);
+    // Chorus 2 plays 12..20.
+    expect(after(at('key-change-up', 0))).toEqual([[12, 'key-change-up'], [16, 1], [17, 2], [18, 3], [19, 4]]);
+    // Placed mid-bar, it still counts the whole next bar.
+    expect(after(at('key-change-down', 2))).toEqual([[14, 'key-change-down'], [16, 1], [17, 2], [18, 3], [19, 4]]);
+    // Other Dynamic Cues do not count.
+    expect(after(at('all-in', 0))).toEqual([[12, 'all-in']]);
+  });
+
   it('holds a Drone in the Song key for the whole arrangement', () => {
     const events = guideSchedule({ ...song, key: 'Bbm' }, projectArrangement(song, arrangement));
     expect(events.find((e) => e.lane === 'drone')).toEqual({ lane: 'drone', startBeat: 0, endBeat: 20, root: 'A#' });
     expect(guideSchedule(song, projectArrangement(song, arrangement)).some((e) => e.lane === 'drone')).toBe(false);
+  });
+
+  it('changes Drone key where a region says so', () => {
+    const twoKeys = {
+      ...song,
+      key: 'G',
+      droneRegions: [
+        { id: 'a', startBeat: 0, endBeat: 8, key: 'G' },
+        { id: 'b', startBeat: 8, endBeat: 16, key: 'Bb' },
+      ],
+    };
+    const drones = guideSchedule(twoKeys, projectArrangement(twoKeys, arrangement)).filter((e) => e.lane === 'drone');
+    expect(drones).toEqual([
+      { lane: 'drone', startBeat: 0, endBeat: 12, root: 'G' },
+      { lane: 'drone', startBeat: 12, endBeat: 20, root: 'A#' },
+    ]);
   });
 
   it('reads key names in sharps, flats, and minor', () => {

@@ -4,6 +4,7 @@
  * Positions are output beats on the Set timeline unless named otherwise.
  */
 import type { CountInBars } from '../../domain/arrangement';
+import type { DroneRegionPatch } from '../../domain/drone';
 import { type MeterFields, accentsOf, accentsText, defaultAccents, meterFields, parseAccents, parseSignature, signatureText } from '../../domain/meter';
 import { SONG_KEYS } from '../../domain/keys';
 import type { Action } from '../../domain/project';
@@ -160,6 +161,7 @@ export function commands(ws: Workspace) {
       if (sel.kind === 'item') dispatch({ type: 'item/remove', songId: sel.songId, itemId: sel.id });
       if (sel.kind === 'cue') dispatch({ type: 'cue/remove', songId: sel.songId, cueId: sel.id });
       if (sel.kind === 'countIn') dispatch({ type: 'item/update', songId: sel.songId, itemId: sel.id, patch: { countInBars: 0 } });
+      if (sel.kind === 'drone') dispatch({ type: 'song/removeDroneRegion', songId: sel.songId, regionId: sel.id });
       if (sel.kind === 'region') return;
       if (sel.kind === 'song') dispatch({ type: 'song/remove', songId: sel.id });
       setView({ type: 'set', patch: { selection: null } });
@@ -298,6 +300,11 @@ export function commands(ws: Workspace) {
     moveRecordingToTrack: (songId: string, trackId: string) => dispatch({ type: 'song/setAudioTrack', songId, trackId }),
     moveItemToTrack: (songId: string, itemId: string, trackId: string) => dispatch({ type: 'item/setAudioTrack', songId, itemId, trackId }),
     setKey: (songId: string, key: string | null) => dispatch({ type: 'song/setKey', songId, key }),
+    /** A Drone region's key; null follows the Song's key. */
+    setDroneKey: (songId: string, regionId: string, key: string | null) => dispatch({ type: 'song/updateDroneRegion', songId, regionId, patch: { key } }),
+    addDroneRegion: (songId: string, beat: number, key: string | null = null) => dispatch({ type: 'song/addDroneRegion', songId, beat, key, idSeed: newId() }),
+    updateDroneRegion: (songId: string, regionId: string, patch: DroneRegionPatch) => dispatch({ type: 'song/updateDroneRegion', songId, regionId, patch }),
+    removeDroneRegion: (songId: string, regionId: string) => dispatch({ type: 'song/removeDroneRegion', songId, regionId }),
     /** The Set's own key: the Drone of an empty Set and the key new Songs start in. */
     setSetKey: (key: string | null) => dispatch({ type: 'set/setKey', key }),
     renameSong: async (songId: string) => {

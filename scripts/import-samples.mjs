@@ -71,6 +71,10 @@ for (const lang of LANGUAGES) {
     const label = stripPrefix(file);
     entry.cues[slug(label)] = { label, file: copy(join(base, 'Dynamic Cues', file), `guides/${lang.code}/cues/${slug(label)}.wav`) };
   }
+  // The pack records Key Change Up and Down as Dynamic Cues; they are also Section Types, so they announce a Section too.
+  for (const key of ['key-change-up', 'key-change-down']) {
+    if (entry.cues[key] && !entry.sections[key]) entry.sections[key] = entry.cues[key].file;
+  }
   manifest.guides[lang.code] = entry;
   console.log(`${lang.code}: ${Object.keys(entry.sections).length} sections, ${Object.keys(entry.counts).length} counts, ${Object.keys(entry.cues).length} cues`);
 }

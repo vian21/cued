@@ -4,14 +4,16 @@
  * has a right-click menu for what is under the pointer, and takes drops from
  * the Browser: Guide Vocal samples at a bar, click sounds, and keys.
  */
-import { useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { peakRange } from '../../audio/peaks';
+import { droneRegionKey, droneRegionsOf, projectDroneRegions } from '../../domain/drone';
 import { resolveSectionSample } from '../../domain/guideVocal';
+import { countBarAfter, countsIn } from '../../domain/guides';
 import { type Track, audioTrackOf, clickKitFor } from '../../domain/set';
-import { itemAt } from '../../domain/setProjection';
+import { itemAt, sourceAt, sourceNear } from '../../domain/setProjection';
 import { getSection } from '../../domain/song';
-import { barBeatAt, barLines, beatToSec } from '../../domain/tempo';
+import { type TempoMap, barBeatAt, barLines, barStartAtOrBefore, beatToSec, segmentAt } from '../../domain/tempo';
 import { t } from '../../i18n';
 import { CLICK_MIME, CUE_MIME, type CueDrag, cueLabel } from '../sampleManifest';
 import { sectionColor, textOn } from '../sectionColors';
@@ -341,102 +343,254 @@ function ClickLane({ track }: { track: Extract<Track, { kind: 'metronome' }> }) 
   );
 }
 
+/** The counts spoken from beat `from` to the end of the bar at `bar`, as the guide schedule says them. */
+function countsText(tempo: TempoMap, bar: number, from: number): string {
+  const beats = segmentAt(tempo, bar).beatsPerBar;
+  return Array.from({ length: Math.max(0, beats - from + 1) }, (_, i) => from + i).join(' ');
+}
+
 /** A Song's region on a Click or Drone Track is selected. */
 function isRegionSelected(ws: Workspace, track: Track, songId: string): boolean {
   const sel = ws.view.selection;
   return sel?.kind === 'region' && sel.trackId === track.id && sel.songId === songId;
 }
 
-/** Drop target id for the Set's own Drone in an empty Set. */
-const SET_DRONE = '__set__';
-
 /** A Drone region: the pad in a key, or "No Key". */
-function KeyRegion(props: { keyName: string | null; left: number; width: number; target: boolean; selected: boolean; onPointerDown: (e: React.PointerEvent) => void }) {
+function KeyRegion(props: {
+  keyName: string | null;
+  left: number;
+  width: number;
+  target?: boolean;
+  selected?: boolean;
+  title?: string;
+  onPointerDown?: (e: React.PointerEvent) => void;
+  children?: ReactNode;
+}) {
   const { t } = useTranslation();
   const state = `${props.target ? ' key-target' : ''}${props.selected ? ' selected' : ''}`;
   const style = { left: props.left, width: props.width };
+  const events = { onPointerDown: props.onPointerDown, title: props.title };
   return props.keyName ? (
-    <div className={`region${state}`} style={{ ...style, background: TRACK_COLORS.drone }} onPointerDown={props.onPointerDown}>
+    <div className={`region${state}`} style={{ ...style, background: TRACK_COLORS.drone }} {...events}>
       <div className="region-head">{props.keyName}</div>
       <div className="region-body" style={{ background: 'radial-gradient(ellipse at 50% 120%, rgb(255 255 255 / 0.25), transparent 70%)' }} />
+      {props.children}
     </div>
   ) : (
-    <div className={`region extension${state}`} style={style} onPointerDown={props.onPointerDown}>
+    <div className={`region extension${state}`} style={style} {...events}>
       <div className="region-head">{t('lane.noKey')}</div>
+      {props.children}
     </div>
   );
 }
 
+/** What a Drone key dropped on the lane does there. */
+type DroneDrop = { kind: 'set' } | { kind: 'region'; songId: string; regionId: string } | { kind: 'new'; songId: string; beat: number; outBeat: number };
+
+/** A Drone clip being resized: the output position of the edge follows the pointer. */
+interface DroneResize {
+  songId: string;
+  regionId: string;
+  /** Identifies the drawn clip (a region can be drawn once per repeat). */
+  clipKey: string;
+  edge: 'start' | 'end';
+  /** Output beats of the clip's edges. */
+  start: number;
+  end: number;
+  /** Output beat of the dragged edge. */
+  beat: number;
+}
+
 function DroneLane({ track }: { track: Extract<Track, { kind: 'drone' }> }) {
   const { t } = useTranslation();
-  const { ws, geo, ref, menu, beatAt, songAtX } = useSongLane();
-  const [drop, setDrop] = useState<string | null>(null);
+  const { ws, geo, ref, menu, beatAt } = useSongLane();
+  const [drop, setDrop] = useState<DroneDrop | null>(null);
+  const [resize, setResize] = useState<DroneResize | null>(null);
   const cmd = commands(ws);
   const empty = ws.set.order.length === 0;
+  const { projection, set, view } = ws;
+
+  /** The Song span at an output beat, with its song. */
+  const songSpanAt = (beats: number) => {
+    const span = projection.songs.find((s) => beats >= s.startBeat && beats < s.endBeat);
+    const song = span && set.songs[span.songId]?.song;
+    return span && song ? { span, song } : null;
+  };
+
+  /** The Drone region drawn at an output beat, if any. */
+  const regionAt = (outBeat: number) => {
+    const at = songSpanAt(outBeat);
+    if (!at) return null;
+    const local = outBeat - at.span.startBeat;
+    const span = projectDroneRegions(at.song, at.span.local).find((s) => local >= s.startBeat && local < s.endBeat);
+    const region = span && droneRegionsOf(at.song).find((r) => r.id === span.regionId);
+    return span && region ? { ...at, region } : null;
+  };
+
+  /** The source beat under a pointer, for adding a region. */
+  const sourceBeatAt = (clientX: number, alt: boolean) => {
+    const outBeat = geo.snap(beatAt(clientX), alt);
+    return sourceAt(projection, outBeat) ?? sourceNear(projection, outBeat);
+  };
+
+  const dropAt = (clientX: number, alt: boolean): DroneDrop | null => {
+    if (empty) return { kind: 'set' };
+    const at = songSpanAt(beatAt(clientX));
+    if (!at) return null;
+    const hit = regionAt(beatAt(clientX));
+    if (hit) return { kind: 'region', songId: at.span.songId, regionId: hit.region.id };
+    const outBeat = geo.snap(beatAt(clientX), alt);
+    const src = sourceBeatAt(clientX, alt);
+    if (!src || src.songId !== at.span.songId) return null;
+    return { kind: 'new', songId: at.span.songId, beat: src.sourceBeat, outBeat };
+  };
+
+  /** Dropping a key stores it, or null when it is already the Song's key, so the region keeps following it. */
+  const regionKey = (songId: string, key: string | null) => {
+    const song = set.songs[songId]?.song;
+    return key && song?.key === key ? null : key;
+  };
+
+  const startResize = (e: React.PointerEvent, edge: 'start' | 'end', clip: DroneResize) => {
+    if (e.button !== 0) return;
+    e.stopPropagation();
+    capturePointer(ref.current, e.pointerId);
+    cmd.selectOnTrack(track.id, { kind: 'drone', id: clip.regionId, songId: clip.songId });
+    setResize({ ...clip, edge, beat: edge === 'start' ? clip.start : clip.end });
+  };
+
+  const commitResize = () => {
+    if (!resize) return;
+    const done = resize;
+    setResize(null);
+    const at = sourceAt(projection, done.beat);
+    if (!at || at.songId !== done.songId) return;
+    const beat = Math.round(at.sourceBeat);
+    cmd.updateDroneRegion(done.songId, done.regionId, done.edge === 'start' ? { startBeat: beat } : { endBeat: beat });
+  };
+
   return (
     <div
       ref={ref}
-      className={laneClass(ws, track)}
+      className={laneClass(ws, track, drop ? ' drop-target' : '')}
       style={trackRowStyle(ws.view, track)}
       data-accepts="key"
       onPointerDown={onLaneDown(ws, track)}
+      onPointerMove={(e) => resize && setResize({ ...resize, beat: geo.snap(beatAt(e.clientX), e.altKey) })}
+      onPointerUp={commitResize}
       onContextMenu={(e) => {
         e.preventDefault();
-        const span = songAtX(e.clientX);
-        if (span) cmd.selectOnTrack(track.id, { kind: 'region', trackId: track.id, songId: span.songId });
-        const doc = span && ws.set.songs[span.songId];
-        const beat = geo.snap(beatAt(e.clientX), e.altKey);
+        const outBeat = geo.snap(beatAt(e.clientX), e.altKey);
+        const hit = regionAt(beatAt(e.clientX));
+        const at = hit ?? songSpanAt(beatAt(e.clientX));
+        if (hit) {
+          const { song } = hit;
+          const keyName = droneRegionKey(song, hit.region);
+          const src = sourceBeatAt(e.clientX, e.altKey);
+          const addBeat = src && src.songId === song.id ? src.sourceBeat : hit.region.startBeat;
+          cmd.selectOnTrack(track.id, { kind: 'drone', id: hit.region.id, songId: song.id });
+          menu.open(e, [
+            { kind: 'heading', label: `${song.title} · ${track.name}` },
+            {
+              kind: 'submenu',
+              label: t('song.key', { key: keyName ?? t('lane.noKey') }),
+              entries: keyEntries(keyName, (k) => cmd.setDroneKey(song.id, hit.region.id, regionKey(song.id, k))),
+            },
+            { label: t('lane.addDroneHere'), onSelect: () => cmd.addDroneRegion(song.id, addBeat) },
+            { label: t('lane.deleteDrone'), shortcut: '⌫', onSelect: () => cmd.removeDroneRegion(song.id, hit.region.id) },
+            { kind: 'separator' },
+            ...timelineMenu(ws, cmd, outBeat),
+          ]);
+          return;
+        }
+        if (at) {
+          const { span, song } = at;
+          const src = sourceBeatAt(e.clientX, e.altKey);
+          const addBeat = src && src.songId === span.songId ? src.sourceBeat : song.startBeat;
+          menu.open(e, [
+            { kind: 'heading', label: `${song.title} · ${track.name}` },
+            { label: t('lane.addDroneHere'), onSelect: () => cmd.addDroneRegion(span.songId, addBeat) },
+            { kind: 'separator' },
+            ...timelineMenu(ws, cmd, outBeat),
+          ]);
+          return;
+        }
         // In an empty Set the Drone plays the Set's key.
-        const keyMenu: MenuEntry[] = doc
-          ? [
-              { kind: 'heading', label: `${doc.song.title} · ${track.name}` },
-              { kind: 'submenu', label: t('song.key', { key: doc.song.key ?? t('common.notSet') }), entries: keyEntries(doc.song.key, (k) => cmd.setKey(doc.song.id, k)) },
-              { kind: 'separator' },
-            ]
-          : empty
-            ? [
-                { kind: 'heading', label: `${ws.set.title} · ${track.name}` },
-                { kind: 'submenu', label: t('song.key', { key: ws.set.key ?? t('common.notSet') }), entries: keyEntries(ws.set.key, cmd.setSetKey) },
-                { kind: 'separator' },
-              ]
-            : [];
-        menu.open(e, [...keyMenu, ...timelineMenu(ws, cmd, beat)]);
+        if (empty) {
+          menu.open(e, [
+            { kind: 'heading', label: `${set.title} · ${track.name}` },
+            { kind: 'submenu', label: t('song.key', { key: set.key ?? t('common.notSet') }), entries: keyEntries(set.key, cmd.setSetKey) },
+            { kind: 'separator' },
+            ...timelineMenu(ws, cmd, outBeat),
+          ]);
+        }
       }}
       onDragOver={(e) => {
         if (!e.dataTransfer.types.includes(KEY_MIME)) return;
-        const span = songAtX(e.clientX);
-        if (!span && !empty) return;
+        const target = dropAt(e.clientX, e.altKey);
+        if (!target) return setDrop(null);
         e.preventDefault();
         e.dataTransfer.dropEffect = 'copy';
-        setDrop(span?.songId ?? SET_DRONE);
+        setDrop(target);
       }}
-      onDragLeave={() => setDrop(null)}
+      onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node) && setDrop(null)}
       onDrop={(e) => {
         const key = e.dataTransfer.getData(KEY_MIME);
-        const span = songAtX(e.clientX);
+        const target = dropAt(e.clientX, e.altKey);
         setDrop(null);
-        if (!key || (!span && !empty)) return;
+        if (!key || !target) return;
         e.preventDefault();
-        if (span) cmd.setKey(span.songId, key);
-        else cmd.setSetKey(key);
+        if (target.kind === 'set') return cmd.setSetKey(key);
+        if (target.kind === 'region') return cmd.setDroneKey(target.songId, target.regionId, regionKey(target.songId, key));
+        cmd.addDroneRegion(target.songId, target.beat, regionKey(target.songId, key));
       }}
     >
-      {empty && <KeyRegion keyName={ws.set.key} left={0} width={geo.x(ws.timelineBeats)} target={drop === SET_DRONE} selected={false} onPointerDown={() => undefined} />}
-      {ws.projection.songs.map((span) => {
-        const song = ws.set.songs[span.songId]?.song;
+      {empty && (
+        <KeyRegion
+          keyName={set.key}
+          left={0}
+          width={geo.x(ws.timelineBeats)}
+          target={drop?.kind === 'set'}
+          onPointerDown={() => undefined}
+        />
+      )}
+      {projection.songs.map((span) => {
+        const song = set.songs[span.songId]?.song;
         if (!song) return null;
-        return (
-          <KeyRegion
-            key={span.songId}
-            keyName={song.key}
-            left={geo.x(span.startBeat)}
-            width={geo.x(span.endBeat - span.startBeat)}
-            target={drop === span.songId}
-            selected={isRegionSelected(ws, track, span.songId)}
-            onPointerDown={(e) => e.button === 0 && cmd.selectOnTrack(track.id, { kind: 'region', trackId: track.id, songId: span.songId })}
-          />
-        );
+        const regions = new Map(droneRegionsOf(song).map((r) => [r.id, r]));
+        return projectDroneRegions(song, span.local).map((p) => {
+          const region = regions.get(p.regionId);
+          if (!region) return null;
+          const keyName = droneRegionKey(song, region);
+          const start = span.startBeat + p.startBeat;
+          const end = span.startBeat + p.endBeat;
+          const clipKey = `${span.songId}:${region.id}:${p.startBeat}`;
+          const shown =
+            resize?.clipKey === clipKey
+              ? resize.edge === 'start'
+                ? { left: Math.min(geo.x(resize.beat), geo.x(end) - 4), width: Math.max(4, geo.x(end) - geo.x(resize.beat)) }
+                : { left: geo.x(start), width: Math.max(4, geo.x(resize.beat) - geo.x(start)) }
+              : { left: geo.x(start), width: geo.x(end - start) };
+          const selected = view.selection?.kind === 'drone' && view.selection.id === region.id && view.selection.songId === span.songId;
+          const target = drop?.kind === 'region' && drop.songId === span.songId && drop.regionId === region.id;
+          return (
+            <KeyRegion
+              key={clipKey}
+              keyName={keyName}
+              title={keyName ?? t('lane.noKey')}
+              left={shown.left}
+              width={shown.width}
+              target={target}
+              selected={selected}
+              onPointerDown={(e) => e.button === 0 && cmd.selectOnTrack(track.id, { kind: 'drone', id: region.id, songId: span.songId })}
+            >
+              <span className="arr-resize start" title={t('item.resizeStart')} onPointerDown={(e) => startResize(e, 'start', { songId: span.songId, regionId: region.id, clipKey, edge: 'start', start, end, beat: start })} />
+              <span className="arr-resize end" title={t('item.resizeEnd')} onPointerDown={(e) => startResize(e, 'end', { songId: span.songId, regionId: region.id, clipKey, edge: 'end', start, end, beat: end })} />
+            </KeyRegion>
+          );
+        });
       })}
+      {drop?.kind === 'new' && <DropCaret beat={drop.outBeat} />}
       {menu.element}
     </div>
   );
@@ -537,7 +691,9 @@ function GuideLane({ track }: { track: Extract<Track, { kind: 'guide' }> }) {
               {sample ? section.name : t('lane.silent', { name: section.name })}
             </div>
             <div className="region-body" style={{ padding: '2px 5px', fontSize: 10.5, opacity: 0.85 }}>
-              {c.bars === 1 ? '… 2 3 4' : '… · 1 2 3 4'}
+              {c.bars === 1
+                ? `… ${countsText(projection.tempo, c.outStartBeat, 2)}`
+                : `… · ${countsText(projection.tempo, barStartAtOrBefore(projection.tempo, c.outStartBeat + c.lengthBeats - 1), 1)}`}
             </div>
           </div>
         );
@@ -546,7 +702,10 @@ function GuideLane({ track }: { track: Extract<Track, { kind: 'guide' }> }) {
         const selected = view.selection?.kind === 'cue' && view.selection.id === c.id;
         const beat = drag?.id === c.id ? drag.beat : c.outBeat;
         // A placed sample is drawn as a clip to the end of its bar, or to the next one in the bar.
-        const nextBar = barLines(projection.tempo, beat + 1, beat + 65)[0] ?? beat + 4;
+        // A Key Change cue also covers the bar it counts.
+        const counting = c.kind === 'cue' && countsIn(c.cue);
+        const countBar = countBarAfter(projection.tempo, beat);
+        const nextBar = counting ? countBar + segmentAt(projection.tempo, countBar).beatsPerBar : (barLines(projection.tempo, beat + 1, beat + 65)[0] ?? beat + 4);
         const nextCue = Math.min(...projection.cues.filter((o) => o.id !== c.id && o.outBeat > beat).map((o) => o.outBeat));
         const end = Math.min(nextBar, nextCue);
         const label = cueLabel(lang, c.kind, c.cue);
@@ -574,7 +733,9 @@ function GuideLane({ track }: { track: Extract<Track, { kind: 'guide' }> }) {
             }}
           >
             <div className="region-head">{label}</div>
-            <div className="region-body" />
+            <div className="region-body" style={{ padding: '2px 5px', fontSize: 10.5, opacity: 0.85 }}>
+              {counting && `… · ${countsText(projection.tempo, countBar, 1)}`}
+            </div>
           </div>
         );
       })}
