@@ -12,7 +12,7 @@
  */
 import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { audioContext } from '../../audio/context';
+import { loadSample } from '../../audio/samples';
 import type { CycleRange } from '../../audio/engine';
 import type { LaneMix } from '../../audio/mix';
 import type { PlaybackPlan } from '../../audio/plan';
@@ -225,16 +225,3 @@ function gzip(text: string): Promise<Blob> {
   return new Response(new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'))).blob();
 }
 
-const samples = new Map<string, Promise<AudioBuffer | null>>();
-
-function loadSample(url: string): Promise<AudioBuffer | null> {
-  let pending = samples.get(url);
-  if (!pending) {
-    pending = fetch(url)
-      .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(r.statusText))))
-      .then((bytes) => audioContext().decodeAudioData(bytes))
-      .catch(() => null);
-    samples.set(url, pending);
-  }
-  return pending;
-}
