@@ -117,7 +117,7 @@ A key change, chosen by the user, that shifts the pitch of the Audio and Drone l
 Turning the expanded Arrangement timing into DAW-ready files: one audio stem per Track, a Tempo Map, and Section markers.
 
 **Bounce**:
-One stereo WAV of the Set's mix as preview plays it (each Track's volume, pan, mute, and solo, and the master volume), of the whole Set or the Cycle area. Unlike stems, it follows preview mute and solo.
+One stereo WAV of the Set's mix as preview plays it (each Track's volume, pan, mute, and solo, and the master volume), of the whole Set, one Song, or the Cycle area. Unlike stems, it follows preview mute and solo.
 
 ## French UI Terms
 
