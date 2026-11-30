@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { type History, type HistoryAction, historyReducer, initialHistory } from './history';
-import { idFactory } from './project';
+import { idFactory, minPlayedBars } from './project';
 import { DEFAULT_SET_TEMPO, type Gap, type SetDoc, audioTrackOf, createSet, normalizeSet } from './set';
 import { guideSchedule, setGuideSchedule } from './guides';
+import { playedBars } from './projection';
 import { itemAt, projectSet, songAt, sourceAt, sourceNear } from './setProjection';
 import { beatToSec, constantTempo } from './tempo';
 
@@ -204,6 +205,61 @@ describe('Set', () => {
     expect(song).toMatchObject({ title: 'Renamed', key: 'E', endBeat: 70 });
     expect(song.tempo.segments).toEqual([{ startBeat: 0, bpm: 72, beatsPerBar: 7, beatUnit: 8, grouping: '2+2+3' }]);
     expect(historyReducer(edited, { type: 'history/undo' }).present).toBe(h.present);
+  });
+
+  describe('the length of a Song without a recording', () => {
+    // 16 bars: an 8-bar Intro played twice, then 8 unmarked bars.
+    const blank = run([
+      { type: 'song/create', songId: 'N', title: 'New', bars: 16, tempo: constantTempo(100), key: null, idSeed: 'n' },
+      { type: 'section/mark', songId: 'N', beat: 0, bars: 8, sectionType: 'intro', idSeed: 'm' },
+    ]);
+    const intro = blank.present.songs['N']!.arrangement.items[0]!.id;
+    const h = run([{ type: 'item/duplicate', songId: 'N', itemId: intro, toIndex: 1, idSeed: 'd' }], blank);
+    const played = (x: History) => playedBars(x.present.songs['N']!.song, x.present.songs['N']!.arrangement);
+    const setLength = (bars: number, from = h) => run([{ type: 'song/setLength', songId: 'N', bars, idSeed: 'l' }], from);
+    const sections = (x: History) => x.present.songs['N']!.song.sections.map((s) => [s.type, s.startBeat]);
+
+    it('counts every repeat', () => {
+      expect(played(h)).toBe(24);
+    });
+
+    it('grows and shrinks the unmarked bars at the end', () => {
+      expect(played(setLength(30))).toBe(30);
+      expect(setLength(30).present.songs['N']!.song.endBeat).toBe(88);
+      expect(played(setLength(20))).toBe(20);
+      expect(sections(setLength(20))).toEqual([['intro', 0], [null, 32]]);
+    });
+
+    it('drops the unmarked bars but never cuts a marked Section', () => {
+      expect(sections(setLength(16))).toEqual([['intro', 0]]);
+      expect(played(setLength(1))).toBe(16);
+      expect(setLength(1).present.songs['N']!.arrangement.items).toHaveLength(2);
+    });
+
+    it('adds unmarked bars after a marked last item, never more of the Section', () => {
+      const marked = setLength(16);
+      const longer = setLength(20, marked);
+      expect(sections(longer)).toEqual([['intro', 0], [null, 32]]);
+      expect(longer.present.songs['N']!.arrangement.items.map((i) => i.extensionBars)).toEqual([0, 0, 0]);
+      expect(played(longer)).toBe(20);
+      expect(sections(setLength(16, longer))).toEqual([['intro', 0]]);
+    });
+
+    it('takes back the last item\'s extension first', () => {
+      const marked = setLength(16);
+      const last = marked.present.songs['N']!.arrangement.items[1]!.id;
+      const extended = run([{ type: 'item/update', songId: 'N', itemId: last, patch: { extensionBars: 4 } }], marked);
+      expect(played(extended)).toBe(20);
+      expect(played(setLength(10, extended))).toBe(16);
+    });
+
+    it('needs the bars of every marked Section', () => {
+      const min = (x: History) => minPlayedBars(x.present.songs['N']!.song, x.present.songs['N']!.arrangement);
+      expect(min(h)).toBe(16);
+      expect(min(setLength(40))).toBe(16);
+      const unmarked = run([{ type: 'song/create', songId: 'N', title: 'New', bars: 16, tempo: constantTempo(100), key: null, idSeed: 'n' }]);
+      expect(min(unmarked)).toBe(1);
+    });
   });
 
   it('drones an empty Set in the Set key, and new Songs start in it', () => {

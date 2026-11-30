@@ -36,6 +36,7 @@ import {
   type SectionId,
   type Song,
   addCut,
+  appendUnmarked,
   createBlankSong,
   createSong,
   getSection,
@@ -53,7 +54,8 @@ import {
   splitSong,
   trimSong,
 } from './song';
-import { type TempoMap, barBeatAt, beatAfterBars, beatAtBar } from './tempo';
+import { playedBars } from './projection';
+import { type TempoMap, barBeatAt, barsBetween, beatAfterBars, beatAtBar } from './tempo';
 
 type SetAction =
   | { type: 'set/rename'; title: string }
@@ -120,7 +122,15 @@ type SongAction =
   | { type: 'section/resize'; songId: string; sectionId: SectionId; edge: 'start' | 'end'; beat: number; idSeed: string }
   /** The Section settings sheet in one undo step. `bars` is left out to keep the length. */
   | { type: 'section/edit'; songId: string; sectionId: SectionId; name: string; sectionType: SectionType; bars?: number; idSeed: string }
-  /** The Song settings sheet in one undo step. `bars` applies to a Song without a recording. */
+  /**
+   * Sets how many bars a Song without a recording plays (see `playedBars`). The
+   * change lands at the end of the Arrangement, in unmarked bars: an unmarked last
+   * Section played once grows or shrinks, or a new one is added after the last
+   * item. Shortening also takes back the last item's extension. Marked Sections
+   * are never cut or lengthened.
+   */
+  | { type: 'song/setLength'; songId: string; bars: number; idSeed: string }
+  /** The Song settings sheet in one undo step. `bars` is the played length of a Song without a recording. */
   | {
       type: 'song/edit';
       songId: string;
@@ -442,12 +452,35 @@ function reduceSong(state: SetDoc, action: SongAction): ReduceResult {
               tempo: { ...song.tempo, segments: [sameSignature ? { ...first, bpm } : { startBeat: first.startBeat, bpm, ...meter }, ...song.tempo.segments.slice(1)] },
             })
           : null;
-      if (action.bars !== undefined && !hasAudio(song)) {
-        const s = next.songs[song.id]!.song;
-        const end = beatAtBar(s.tempo, barBeatAt(s.tempo, s.startBeat).bar + Math.max(1, Math.round(action.bars)));
-        if (end !== s.endBeat) step({ type: 'song/trim', songId: song.id, edge: 'end', beat: end, idSeed: ids() });
-      }
+      if (action.bars !== undefined) step({ type: 'song/setLength', songId: song.id, bars: action.bars, idSeed: ids() });
       return { state: next, notice };
+    }
+
+    case 'song/setLength': {
+      const end = arrangementEnd(song, arrangement);
+      if (hasAudio(song) || !end) return ok(state);
+      const { last, section, tail } = end;
+      let delta = Math.max(1, Math.round(action.bars)) - playedBars(song, arrangement);
+      let next = state;
+      const step = (a: SongAction) => (next = reduceSong(next, a).state);
+      const moveEnd = (bars: number) => {
+        const end = beatAfterBars(song.tempo, section.startBeat, Math.round(barsBetween(song.tempo, section.startBeat, song.endBeat)) + bars);
+        // Shortened to nothing, the tail goes, unless it is the only Section.
+        step({ type: 'song/trim', songId: song.id, edge: 'end', beat: end, idSeed: action.idSeed });
+      };
+      if (delta > 0 && tail) moveEnd(delta);
+      else if (delta > 0) {
+        const ids = idFactory(action.idSeed);
+        const grown = appendUnmarked(song, delta, ids());
+        const added = grown.sections[grown.sections.length - 1]!;
+        if (grown !== song) next = put({ song: grown, arrangement: insertItem(arrangement, newItem(ids(), added.id)) }).state;
+      } else if (delta < 0) {
+        const fromExtension = Math.min(last.extensionBars, -delta);
+        if (fromExtension > 0) step({ type: 'item/update', songId: song.id, itemId: last.id, patch: { extensionBars: last.extensionBars - fromExtension } });
+        delta += fromExtension;
+        if (delta < 0 && tail) moveEnd(delta);
+      }
+      return ok(next);
     }
 
     case 'item/insert': {
@@ -547,6 +580,29 @@ function reduceSong(state: SetDoc, action: SongAction): ReduceResult {
 }
 
 /** A Song with no Arrangement Items would vanish from the timeline, so it gets its Sections in order. */
+/**
+ * The end of an Arrangement that `song/setLength` changes: the last item, and
+ * whether it plays the Song's unmarked last Section once (the tail), which can
+ * grow or shrink with the Song end.
+ */
+function arrangementEnd(song: Song, arrangement: Arrangement) {
+  const last = arrangement.items[arrangement.items.length - 1];
+  if (!last) return null;
+  const i = sectionIndex(song, last.sectionId);
+  const section = song.sections[i]!;
+  const tail =
+    i === song.sections.length - 1 && section.type === null && last.repeats === 1 && arrangement.items.every((it) => it === last || it.sectionId !== section.id);
+  return { last, section, tail };
+}
+
+/** The fewest bars `song/setLength` can make a Song play: all but the last item's extension and the tail. */
+export function minPlayedBars(song: Song, arrangement: Arrangement): number {
+  const end = arrangementEnd(song, arrangement);
+  if (!end) return 1;
+  const tailBars = end.tail ? Math.round(barsBetween(song.tempo, end.section.startBeat, song.endBeat)) : 0;
+  return Math.max(1, playedBars(song, arrangement) - end.last.extensionBars - tailBars);
+}
+
 function withItems(song: Song, arrangement: Arrangement, makeId: () => string): Arrangement {
   if (arrangement.items.length > 0) return arrangement;
   return { ...arrangement, items: song.sections.map((s) => newItem(makeId(), s.id)) };

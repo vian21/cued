@@ -12,7 +12,7 @@
 import { type Arrangement, type CountInBars, type CueKind, type ItemId, cueKind, effectiveCountIn } from './arrangement';
 import { type SectionId, type Song, getSection, sectionRange } from './song';
 import { type MeterFields, sameMeter } from './meter';
-import { type TempoMap, type TempoSegment, barLines, barStartAtOrBefore, segmentAt } from './tempo';
+import { type TempoMap, type TempoSegment, barLines, barStartAtOrBefore, barsBetween, segmentAt } from './tempo';
 
 type PlacementKind = 'pre-roll' | 'audio' | 'extension';
 
@@ -154,6 +154,15 @@ export function projectArrangement(song: Song, arrangement: Arrangement): Projec
   });
 
   return { placements, countIns, cues, tempo, totalBeats: cursor };
+}
+
+/** Bars the Arrangement plays, without the pre-roll: every repeat and extension counts. */
+export function playedBars(song: Song, arrangement: Arrangement): number {
+  const bars = arrangement.items.reduce((sum, item) => {
+    const range = sectionRange(song, item.sectionId);
+    return range ? sum + item.repeats * barsBetween(song.tempo, range.startBeat, range.endBeat) + item.extensionBars : sum;
+  }, 0);
+  return Math.round(bars);
 }
 
 /** The placement playing at output beat `outBeat`, if any. */

@@ -186,6 +186,7 @@ export function DawWindow({ onClose }: { onClose: () => void }) {
       if (mod && e.key === 'ArrowLeft') return handled(), cmd.zoomOut();
       if (mod) return;
       if (e.key === 'Delete' || e.key === 'Backspace') return handled(), cmd.deleteSelected();
+      if (e.key === 'Home') return handled(), cmd.goToSongStart();
       if (e.key === 'Escape') return w.setView({ type: 'set', patch: { selection: null } });
       if (key === 'c') return w.setView({ type: 'toggle', key: 'cycleOn' });
       if (key === 'k' && e.shiftKey) return w.setView({ type: 'toggle', key: 'countIn' });

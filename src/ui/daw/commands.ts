@@ -7,7 +7,8 @@ import type { CountInBars } from '../../domain/arrangement';
 import type { DroneRegionPatch } from '../../domain/drone';
 import { type MeterFields, accentsOf, accentsText, defaultAccents, meterFields, parseAccents, parseSignature, signatureText } from '../../domain/meter';
 import { SONG_KEYS } from '../../domain/keys';
-import type { Action } from '../../domain/project';
+import { type Action, minPlayedBars } from '../../domain/project';
+import { playedBars } from '../../domain/projection';
 import { addTap, tapBpm } from '../../domain/tapTempo';
 import { type Gap, type Track, type TrackKind, MAX_GAP_BARS, MAX_GAP_SEC, audioIdsOf, clickKitFor, setTempoMap } from '../../domain/set';
 
@@ -61,6 +62,8 @@ interface SongSheetValues {
   key: string | null;
   /** Length of the Song's recording; null for a Song without one, whose length is set in bars. */
   recordingSec: number | null;
+  /** The fewest bars the Song's Sections leave room for. */
+  minBars: number;
 }
 
 /**
@@ -70,7 +73,8 @@ interface SongSheetValues {
  */
 function songSheet(title: string, submitLabel: string, init: SongSheetValues): PromptSpec {
   const rec = init.recordingSec;
-  const bars: PromptSpec['fields'] = rec === null ? [{ key: 'bars', label: t('sheet.lengthBars'), kind: 'number', value: init.bars, min: 1, max: MAX_SONG_BEATS / 16, step: 1 }] : [];
+  const minBars = init.minBars;
+  const bars: PromptSpec['fields'] = rec === null ? [{ key: 'bars', label: t('sheet.lengthBars'), kind: 'number', value: init.bars, min: minBars, max: MAX_SONG_BEATS / 16, step: 1 }] : [];
   const beats = (x: Record<string, string>) => parseSignature(x['sig'] ?? '')?.beatsPerBar ?? NaN;
   const duration: PromptSpec['fields'][number] =
     rec === null
@@ -93,6 +97,7 @@ function songSheet(title: string, submitLabel: string, init: SongSheetValues): P
       if (!x['title']?.trim()) return t('sheet.enterName');
       if (!parseSignature(x['sig'] ?? '')) return t('sheet.invalidSignature');
       if (!Number.isInteger(bars) || bars < 1 || bars * beats(x) > MAX_SONG_BEATS) return t('sheet.enterWholeBars');
+      if (bars < minBars) return t('sheet.minLengthBars', { min: minBars });
       return Number.isFinite(bpm) && bpm >= MIN_BPM && bpm <= MAX_BPM ? null : t('sheet.enterTempo', { min: MIN_BPM, max: MAX_BPM });
     },
   };
@@ -222,6 +227,8 @@ export function commands(ws: Workspace) {
     zoomOut: () => setView({ type: 'zoom', factor: 0.8 }),
     zoomToFit: (viewportPx: number) => setView({ type: 'set', patch: { pxPerBeat: clampZoom((viewportPx - 40) / Math.max(16, sp.totalBeats)) } }),
     goToStart: () => transport.seek(0),
+    /** To the start of the Song at the playhead, its Count-In included. */
+    goToSongStart: () => seekBeat(ws.currentSong?.startBeat ?? 0),
     goTo: seekBeat,
     playFrom: (beat: number) => transport.play(beatToSec(sp.tempo, beat)),
     /** Rewind (-1) or forward (+1) to the previous or next bar line. */
@@ -270,6 +277,7 @@ export function commands(ws: Workspace) {
           meter: set.tempo,
           key: set.key,
           recordingSec: null,
+          minBars: 1,
         }),
       );
       if (!v) return;
@@ -282,11 +290,11 @@ export function commands(ws: Workspace) {
       if (!doc) return;
       const s = doc.song;
       const first = s.tempo.segments[0]!;
-      const last = segmentAt(s.tempo, s.endBeat - 1);
       const v = await prompt(
         songSheet(t('sheet.songSettings'), t('common.save'), {
           title: s.title,
-          bars: Math.round((s.endBeat - s.startBeat) / last.beatsPerBar),
+          bars: playedBars(s, doc.arrangement),
+          minBars: minPlayedBars(s, doc.arrangement),
           bpm: first.bpm,
           meter: first,
           key: s.key,
