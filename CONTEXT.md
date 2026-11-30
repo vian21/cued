@@ -119,6 +119,45 @@ Turning the expanded Arrangement timing into DAW-ready files: one audio stem per
 **Bounce**:
 One stereo WAV of the Set's mix as preview plays it (each Track's volume, pan, mute, and solo, and the master volume), of the whole Set or the Cycle area. Unlike stems, it follows preview mute and solo.
 
+## French UI Terms
+
+The UI is in English or French (View ▸ Language). French follows Logic Pro and Ableton Live in French, in sentence case, with a no-break space before “:” and “?”. Use these terms for the domain nouns everywhere in `src/i18n/fr.ts`:
+
+| English | Français |
+|---|---|
+| Set | set |
+| Song | morceau |
+| Section | section |
+| Section Type | type de section |
+| Section Name | nom de section |
+| Arrangement | arrangement |
+| Arrangement Item | élément d’arrangement |
+| Arrangement List | liste d’arrangement |
+| Section Extension | extension de section |
+| Gap | pause |
+| Track | piste |
+| Audio / Click / Guide Vocal / Drone Track | piste audio / de clic / de voix guide / de drone |
+| Guide Track | piste guide |
+| Dynamic Cue | indication dynamique |
+| Count-In (spoken) and Playback Count-in | décompte |
+| Click, Metronome | clic, métronome |
+| Tempo Map | carte de tempo |
+| Time signature | signature rythmique |
+| Key | tonalité |
+| Transposition | transposition |
+| Bar, beat | mesure, temps |
+| Playhead | tête de lecture |
+| Cycle | cycle |
+| Snap | magnétisme |
+| Browser | navigateur |
+| Scissors | ciseaux |
+| Export, stems | exporter, pistes (fichiers audio) |
+| Bounce | bounce |
+
+Section Types: Intro, Couplet, Pré-refrain, Refrain (Chorus), Post-refrain, Ritournelle (Refrain), Pont, Interlude, Instrumental, Solo, Breakdown, Turnaround, Vamp, Tag, A cappella, Rap, Exhortation, Fin (Ending), Outro.
+
+Only the UI is translated. What the user stored in a Set is data and keeps its language: Song titles, Section Names, Track names. A new Section is named after its Section Type in English, because Section Names pick Guide Vocal samples, whose names are English in every language pack; a new Track is named in the UI language. A Guide Vocal Track's language is its own setting, separate from the UI language. Sample, cue, and click sound names come from the sample pack, key names stay letters (C, F#m), and shortcuts stay as Logic shows them.
+
 ## Relationships
 
 - A **Set** holds an ordered list of **Songs** and a list of **Tracks**. A Song belongs to one Set.
