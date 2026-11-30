@@ -82,6 +82,19 @@ export class MetricTree {
     return this.children.flatMap((c) => c.getLeafParentWidths());
   }
 
+  getChildrensTrueWidths(): number[] {
+    return this.children.map((t) => t.getTrueWidth());
+  }
+
+  /** The likely time signature of the tree, taken as one bar: `3+2` is 5/8, `2+2+3` is 7/8. */
+  getTimeSignature(): string {
+    if (this.isLeaf()) return '?';
+    const beatSizes = this.getChildrensTrueWidths();
+    const layer = Math.floor(Math.log2(Math.max(...beatSizes)));
+    const ignorePowersOf2MakeupExponent = largestPowerOf2ThatEvenlyDividesEverything(beatSizes);
+    return `${this.getTrueWidth() / Math.pow(2, ignorePowersOf2MakeupExponent)}/${Math.pow(2, layer - ignorePowersOf2MakeupExponent + 2)}`;
+  }
+
   isLeaf(): boolean {
     return this.children.length < 1;
   }
@@ -103,6 +116,19 @@ export class MetricTree {
     }
     this.children.forEach((c) => c.removeLeaves());
   }
+}
+
+function largestPowerOf2ThatEvenlyDividesEverything(ls: readonly number[]): number {
+  let power = 0;
+  let iterations = 0;
+  const ITERATION_LIMIT = 100;
+  while (ls.length > 0 && iterations < ITERATION_LIMIT) {
+    if (ls.map((n) => n / Math.pow(2, power + 1)).every((item) => Math.floor(item) === item)) power += 1;
+    else break;
+    iterations += 1;
+  }
+  if (iterations >= ITERATION_LIMIT) throw new Error('Too many loops');
+  return power;
 }
 
 const MAX_NODE_NUMBER = 1000;

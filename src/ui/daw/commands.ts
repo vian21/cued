@@ -4,7 +4,7 @@
  * Positions are output beats on the Set timeline unless named otherwise.
  */
 import type { CountInBars } from '../../domain/arrangement';
-import { accentsOf, accentsText, defaultAccents, meterFields, meterShorthand, parseAccents, parseMeter } from '../../domain/meter';
+import { accentsOf, accentsText, defaultAccents, meterFields, parseAccents, parseSignature, signatureText } from '../../domain/meter';
 import { SONG_KEYS } from '../../domain/keys';
 import type { Action } from '../../domain/project';
 import { addTap, tapBpm } from '../../domain/tapTempo';
@@ -355,8 +355,8 @@ export function commands(ws: Workspace) {
       if (change) dispatch({ type: 'song/setTempo', songId: change.songId, tempo: removeTempoChange(change.tempo, change.startBeat) });
     },
     /**
-     * Time Signature at the bar holding `outBeat`: the beats in metr shorthand
-     * (`7`, `2+2+3`, `3:2+2`) and the click's accent on each pulse.
+     * Time Signature at the bar holding `outBeat`, typed as `7/8`, `2+2+3/8`,
+     * or metr shorthand alone (`3+2`), and the click's accent on each pulse.
      */
     editSignatureAt: async (outBeat: number) => {
       const empty = set.order.length === 0;
@@ -367,16 +367,16 @@ export function commands(ws: Workspace) {
       const v = await prompt({
         title: 'Time Signature',
         fields: [
-          { key: 'meter', label: 'Beats per bar:', kind: 'text', value: meterShorthand(meter) },
-          { key: 'accents', label: 'Accents:', kind: 'accents', value: accentsText(accentsOf(meter)), groupStarts: (x) => parseMeter(x['meter'] ?? '')?.groupStarts ?? [] },
+          { key: 'meter', label: 'Signature:', kind: 'text', value: signatureText(meter) },
+          { key: 'accents', label: 'Accents:', kind: 'accents', value: accentsText(accentsOf(meter)), groupStarts: (x) => parseSignature(x['meter'] ?? '')?.groupStarts ?? [] },
         ],
         submitLabel: 'Set',
         // New beats start the accents from their default.
         update: (next, prev) => {
-          const parsed = next['meter'] !== prev['meter'] ? parseMeter(next['meter'] ?? '') : null;
+          const parsed = next['meter'] !== prev['meter'] ? parseSignature(next['meter'] ?? '') : null;
           return parsed ? { ...next, accents: accentsText(defaultAccents(parsed)) } : next;
         },
-        validate: (x) => (parseMeter(x['meter'] ?? '') ? null : 'Invalid Beats per bar'),
+        validate: (x) => (parseSignature(x['meter'] ?? '') ? null : 'Invalid Signature'),
       });
       const fields = v && meterFields(v['meter'] ?? '', parseAccents(v['accents'] ?? ''));
       if (!fields) return;

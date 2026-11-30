@@ -5,7 +5,7 @@
  * down, or click to type.
  */
 import { useRef, useState } from 'react';
-import { MAX_BPM, MIN_BPM, barBeatAt, meterText, segmentAt } from '../../domain/tempo';
+import { MAX_BPM, MIN_BPM, barBeatAt, segmentAt } from '../../domain/tempo';
 import { hasAudio } from '../../domain/song';
 import { SAMPLES_BASE } from '../sampleManifest';
 import { useProject } from '../store';
@@ -16,6 +16,7 @@ import { useContextMenu } from './Menu';
 import { Popover, Segmented } from './Popover';
 import { TempoPopover } from './TempoPopover';
 import { COUNT_IN_LENGTHS, mixOf } from './view';
+import { meterText } from '../../domain/meter';
 import { useWorkspace } from './workspace';
 
 export function ControlBar({ onClose }: { onClose: () => void }) {

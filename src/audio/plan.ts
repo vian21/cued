@@ -9,7 +9,7 @@ import type { GuideEvent } from '../domain/guides';
 import type { Pitch } from '../domain/keys';
 import { type SetDoc, type Track, audioTrackOf, clickKitFor } from '../domain/set';
 import { type SetProjection, songAt } from '../domain/setProjection';
-import { barPulses, meterOf } from '../domain/meter';
+import { barPulses } from '../domain/meter';
 import { barStartAtOrBefore, beatToSec, secToBeat, segmentAt } from '../domain/tempo';
 
 export interface SampleLibrary {
@@ -147,8 +147,8 @@ export function countInHits(sp: SetProjection, set: SetDoc, library: SampleLibra
   const kit = track && kitOf(library, clickKitFor(track, songAt(sp, beat)?.songId ?? null));
   if (!track || !kit || bars <= 0) return [];
   // Whole bars of the meter there, from its bar line (a partial bar counts in as the whole bar).
-  const { phase: _, ...at } = segmentAt(sp.tempo, barStartAtOrBefore(sp.tempo, beat));
-  const seg = { ...at, beatsPerBar: meterOf(at).beats };
+  const { part, ...at } = segmentAt(sp.tempo, barStartAtOrBefore(sp.tempo, beat));
+  const seg = { ...at, beatsPerBar: part?.of ?? at.beatsPerBar };
   const beatSec = 60 / seg.bpm;
   const pulses = barPulses(seg);
   const total = bars * seg.beatsPerBar;

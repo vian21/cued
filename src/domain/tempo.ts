@@ -1,14 +1,14 @@
 /**
  * Tempo Map: maps musical beats to seconds and back.
  *
- * Beats use one quarter-note-style counting unit per beat. Beat 0 is the first
+ * Beats count the meter's beat unit (a quarter note unless set). Beat 0 is the first
  * downbeat of bar 1. Every segment starts on a bar line, so the bar grid is just
  * `segment.startBeat + k * segment.beatsPerBar`.
  */
 import type { MeterFields } from './meter';
 
 
-/** A tempo and meter from a bar line on; the meter's grouping and accents are in meter.ts. */
+/** A tempo and meter from a bar line on; the meter's fields are in meter.ts. */
 export interface TempoSegment extends MeterFields {
   /** Beat where this segment starts. Always a bar line. The first segment starts at 0. */
   startBeat: number;
@@ -18,8 +18,8 @@ export interface TempoSegment extends MeterFields {
 export const MIN_BPM = 30;
 export const MAX_BPM = 300;
 
-/** A meter as text, e.g. "7/4". Every beat is a quarter note. */
-export const meterText = (seg: Pick<TempoSegment, 'beatsPerBar'>): string => `${seg.beatsPerBar}/4`;
+/** The note value of one beat (4 when not set). */
+export const beatUnitOf = (seg: Pick<TempoSegment, 'beatUnit'>): number => seg.beatUnit ?? 4;
 
 export interface TempoMap {
   /** Audio time (seconds) of beat 0. */
@@ -151,11 +151,18 @@ export function setTempoChange(
   atBeat: number,
   bpm: number,
   beatsPerBar: number,
-  meter: Pick<MeterFields, 'grouping' | 'accents'> = {},
+  meter: Pick<MeterFields, 'beatUnit' | 'grouping' | 'accents'> = {},
 ): TempoMap {
   const others = map.segments.filter((s) => s.startBeat !== atBeat);
-  const { grouping, accents } = meter;
-  const change: TempoSegment = { startBeat: atBeat, bpm, beatsPerBar, ...(grouping ? { grouping } : {}), ...(accents ? { accents } : {}) };
+  const { beatUnit, grouping, accents } = meter;
+  const change: TempoSegment = {
+    startBeat: atBeat,
+    bpm,
+    beatsPerBar,
+    ...(beatUnit && beatUnit !== 4 ? { beatUnit } : {}),
+    ...(grouping ? { grouping } : {}),
+    ...(accents ? { accents } : {}),
+  };
   const segments = [...others, change].sort((a, b) => a.startBeat - b.startBeat);
   return { ...map, segments };
 }

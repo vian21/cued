@@ -8,14 +8,13 @@
  * - Signature: one pill per meter change. Double-click to add; right-click to
  *   edit or remove.
  */
-import { meterOf } from '../../domain/meter';
+import { meterText } from '../../domain/meter';
 import { useRef, useState } from 'react';
 import type { SetProjection } from '../../domain/setProjection';
 import { sourceNear } from '../../domain/setProjection';
 import {
   MAX_BPM,
   MIN_BPM,
-  meterText,
   moveTempoChange,
   nearestBarLine,
   segmentAt,
@@ -139,8 +138,7 @@ export function GlobalRows() {
     let last = '';
     return span.local.tempo.segments.flatMap((seg) => {
       // A partial bar (a pickup) shows its beats alone.
-      const whole = !seg.phase && meterOf(seg).beats === seg.beatsPerBar;
-      const text = seg.grouping && whole ? `${meterText(seg)} ${seg.grouping}` : meterText(seg);
+      const text = seg.grouping && !seg.part ? `${meterText(seg)} ${seg.grouping}` : meterText(seg);
       const outBeat = span.startBeat + seg.startBeat;
       if (text === last) return [];
       last = text;
