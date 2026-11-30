@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import type { LaneMix } from '../../audio/mix';
 import { COUNT_IN_CHANNEL, type SampleLibrary, buildPlan, countInHits } from '../../audio/plan';
+import { droneRegionsOf } from '../../domain/drone';
 import { setGuideSchedule } from '../../domain/guides';
 import { projectSet, songAt } from '../../domain/setProjection';
 import { beatToSec, secToBeat } from '../../domain/tempo';
@@ -144,6 +145,10 @@ export function DawWindow({ onClose }: { onClose: () => void }) {
           return projection.countIns.some((c) => c.itemId === sel.id);
         case 'region':
           return !!set.songs[sel.songId] && set.tracks.some((t) => t.id === sel.trackId);
+        case 'drone': {
+          const doc = set.songs[sel.songId];
+          return !!doc && droneRegionsOf(doc.song).some((r) => r.id === sel.id);
+        }
         case 'cue':
           return projection.cues.some((c) => c.id === sel.id);
       }

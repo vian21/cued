@@ -27,6 +27,7 @@ import {
   setDefaultCountIn,
   updateItem,
 } from './arrangement';
+import { type DroneRegionPatch, addDroneRegion, removeDroneRegion, updateDroneRegion } from './drone';
 import type { SectionType } from './sectionTypes';
 import { type Gap, type SetDoc, type SetTempo, type SongDoc, type TrackKind, type TrackPatch, NO_GAP, audioTrackOf, clampGap, clampSetTempo, newTrack, updateTrack } from './set';
 import { signatureText } from './meter';
@@ -97,6 +98,9 @@ export type SongAction =
   | { type: 'song/rename'; songId: string; title: string }
   | { type: 'song/setTempo'; songId: string; tempo: TempoMap }
   | { type: 'song/setKey'; songId: string; key: string | null }
+  | { type: 'song/addDroneRegion'; songId: string; beat: number; key: string | null; idSeed: string }
+  | { type: 'song/updateDroneRegion'; songId: string; regionId: string; patch: DroneRegionPatch }
+  | { type: 'song/removeDroneRegion'; songId: string; regionId: string }
   | { type: 'song/setAudioTrack'; songId: string; trackId: string }
   | { type: 'cut/add'; songId: string; beat: number; idSeed: string }
   | { type: 'cut/move'; songId: string; sectionId: SectionId; beat: number }
@@ -302,7 +306,17 @@ function reduceSong(state: SetDoc, action: SongAction): ReduceResult {
       return put({ ...doc, song: { ...song, title: action.title.trim() || song.title } });
 
     case 'song/setKey':
+      // Drone regions with no key of their own follow the Song's key.
       return put({ ...doc, song: { ...song, key: action.key?.trim() || null } });
+
+    case 'song/addDroneRegion': {
+      const key = action.key?.trim() || null;
+      return put({ ...doc, song: addDroneRegion(song, idFactory(action.idSeed)(), action.beat, key) });
+    }
+    case 'song/updateDroneRegion':
+      return put({ ...doc, song: updateDroneRegion(song, action.regionId, action.patch) });
+    case 'song/removeDroneRegion':
+      return put({ ...doc, song: removeDroneRegion(song, action.regionId) });
 
     case 'song/setAudioTrack': {
       // Moves the whole Song, including items moved on their own.

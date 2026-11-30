@@ -47,6 +47,22 @@ describe('guide schedule', () => {
     expect(guideSchedule(song, projectArrangement(song, arrangement)).some((e) => e.lane === 'drone')).toBe(false);
   });
 
+  it('changes Drone key where a region says so', () => {
+    const twoKeys = {
+      ...song,
+      key: 'G',
+      droneRegions: [
+        { id: 'a', startBeat: 0, endBeat: 8, key: 'G' },
+        { id: 'b', startBeat: 8, endBeat: 16, key: 'Bb' },
+      ],
+    };
+    const drones = guideSchedule(twoKeys, projectArrangement(twoKeys, arrangement)).filter((e) => e.lane === 'drone');
+    expect(drones).toEqual([
+      { lane: 'drone', startBeat: 0, endBeat: 12, root: 'G' },
+      { lane: 'drone', startBeat: 12, endBeat: 20, root: 'A#' },
+    ]);
+  });
+
   it('reads key names in sharps, flats, and minor', () => {
     expect([droneRoot('G'), droneRoot('Db'), droneRoot('F#m'), droneRoot('H'), droneRoot(null)]).toEqual(['G', 'C#', 'F#', null, null]);
   });

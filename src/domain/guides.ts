@@ -6,6 +6,7 @@
  * Count-In pattern: a 1-bar Count-In says "[Section]… 2, 3, 4". A 2-bar
  * Count-In says the name in the first bar, then "1, 2, 3, 4" in the second.
  */
+import { projectDroneRegions } from './drone';
 import type { SectionType } from './sectionTypes';
 import { type Pitch, droneRoot } from './keys';
 import type { Projection } from './projection';
@@ -52,8 +53,9 @@ export function guideSchedule(song: Song, projection: Projection): GuideEvent[] 
 
   for (const cue of projection.cues) events.push({ lane: 'guide', outBeat: cue.outBeat, sample: cueSample(cue.kind, cue.cue) });
 
-  const root = droneRoot(song.key);
-  if (root) events.push({ lane: 'drone', startBeat: 0, endBeat: totalBeats, root });
+  for (const span of projectDroneRegions(song, projection)) {
+    events.push({ lane: 'drone', startBeat: span.startBeat, endBeat: span.endBeat, root: span.root });
+  }
 
   return events.sort((a, b) => startOf(a) - startOf(b));
 }

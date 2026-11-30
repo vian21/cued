@@ -13,7 +13,7 @@ const library: SampleLibrary = {
     fr: { sections: { verse: 'fr-v.wav' }, counts: {}, cues: {} },
   },
   clicks: { classic: { accents: 'acc.wav', quarter: 'q.wav' }, digital: { accents: 'd-acc.wav', sixteenth: 'd-16.wav' } },
-  drones: { G: 'g.m4a' },
+  drones: { G: 'g.m4a', 'A#': 'bb.m4a' },
 };
 
 describe('playback plan', () => {
@@ -42,6 +42,31 @@ describe('playback plan', () => {
     ]);
     expect(on(click)).toHaveLength(20);
     expect(plan.drones).toEqual([{ trackId: drone, startSec: 0, endSec: 10, url: '/s/g.m4a' }]);
+  });
+
+  it('plays two Drone pads where the Song changes key', () => {
+    const twoKeys: SetDoc = {
+      ...set,
+      songs: {
+        song: {
+          song: {
+            ...song,
+            droneRegions: [
+              { id: 'd0', startBeat: 0, endBeat: 8, key: 'G' },
+              { id: 'd1', startBeat: 8, endBeat: 16, key: 'Bb' },
+            ],
+          },
+          arrangement,
+        },
+      },
+    };
+    const ksp = projectSet(twoKeys);
+    const plan = buildPlan(twoKeys, ksp, setGuideSchedule(twoKeys, ksp), library, '/s/');
+    // Pre-roll and the Chorus (source 8..16, key Bb) at 0..6 s, then the Verse (source 0..8, key G) at 6..10 s.
+    expect(plan.drones).toEqual([
+      { trackId: drone, startSec: 0, endSec: 6, url: '/s/bb.m4a' },
+      { trackId: drone, startSec: 6, endSec: 10, url: '/s/g.m4a' },
+    ]);
   });
 
   it('gives a second Guide Track its own language', () => {

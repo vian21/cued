@@ -39,7 +39,9 @@
         "verse-4": "guides/en/sections/verse-4.wav",
         "verse-5": "guides/en/sections/verse-5.wav",
         "verse-6": "guides/en/sections/verse-6.wav",
-        "verse": "guides/en/sections/verse.wav"
+        "verse": "guides/en/sections/verse.wav",
+        "key-change-up": "guides/en/cues/key-change-up.wav",
+        "key-change-down": "guides/en/cues/key-change-down.wav"
       },
       "counts": {
         "1": "guides/en/counts/1.wav",

@@ -32,7 +32,7 @@ A stretch of a Song between two consecutive Cut Markers. Each Section has a Sect
 _Avoid_: Part, segment, region.
 
 **Section Type**:
-The musical category of a Section, such as Intro, Verse, Pre Chorus, Chorus, Bridge, Instrumental, Vamp, Tag, Ending, or Outro (19 types; they match the Guide Vocal samples). It sets the default Section Name and the color, and it is the fallback for choosing a Guide Vocal sample.
+The musical category of a Section, such as Intro, Verse, Pre Chorus, Chorus, Bridge, Instrumental, Vamp, Tag, Ending, Outro, Key Change Up, or Key Change Down (21 types; they match the Guide Vocal samples). It sets the default Section Name and the color, and it is the fallback for choosing a Guide Vocal sample. A Key Change Section is the stretch where the band modulates; the Drone Regions say which key the pad plays on each side of it.
 _Avoid_: Section label, cue type.
 
 **Section Name**:
@@ -76,8 +76,11 @@ The right panel's second tab, like Ableton's browser: one searchable tree of Son
 A named lane of the Set for display, playback, and export (one stem each). Each Track has its own mute, solo, volume, and pan. A new Set has one of each kind; any kind can be added more than once (for example an English and a French guide) or deleted:
 - **Audio**: Song recordings. Each recording plays on one Audio Track (the first, unless moved), and a single region (Arrangement item) can be moved to another Audio Track on its own; a deleted Track's audio moves back to its Song's Track, or the first one. It is silent while muted and during a Section Extension.
 - **Click**: a metronome with its own click sound, following the Tempo Map and time signature, on every beat of the Set. A Song can have its own click sound on a Click Track; the other Songs use the Track's. The Track's controls show the sound at the current Song (the selected one, else the one at the playhead).
-- **Drone**: a pad in each Song's key (or the transposed key). An empty Set drones in the Set's own key over its empty bars; every new Song starts in the Set's key, so the Drone carries on over it.
+- **Drone**: a pad in each Song's key (or the transposed key), played over the Song's Drone Regions. An empty Set drones in the Set's own key over its empty bars; every new Song starts in the Set's key, so the Drone carries on over it.
 - **Guide Vocal**: recorded spoken cues in its own language (English or French). They announce Section Names, Count-Ins, and Dynamic Cues. The sample is chosen by exact Section Name first ("Chorus 2"), then by Section Type ("Chorus"). If neither exists, the cue is silent. There is no text-to-speech.
+
+**Drone Region**:
+A stretch of a Song where the Drone plays, in the Song's key or a key of its own. A Song starts with one Drone Region over the whole Song. Regions are resized by their edges, added by dropping a key on empty space, and deleted to leave bars with no Drone. They sit in the recording like Sections, so they follow the Arrangement through repeats and reorders, and a region that reaches the Song end follows it when the Song gets longer. Changing a region's key never changes the Song's key or the audio pitch.
 
 **Grouping**:
 How a bar is built. The time signature is typed either plain (`4/4`, `7/8`) or in the metr shorthand with no bottom number, where metr works out the signature: `3+2` is 5/8, `3*2+2` is 3+3+2, `[3+2]*2`, and tuplets such as `3:2+2` (a triplet in the time of 2, then 2: 2/4 with 5 pulses). Never a mix of the two. Part of the meter at a tempo change. Without one, a bar is one group of whole beats.
@@ -154,7 +157,7 @@ The UI is in English or French (View ▸ Language). French follows Logic Pro and
 | Export, stems | exporter, pistes (fichiers audio) |
 | Bounce | bounce |
 
-Section Types: Intro, Couplet, Pré-refrain, Refrain (Chorus), Post-refrain, Ritournelle (Refrain), Pont, Interlude, Instrumental, Solo, Breakdown, Turnaround, Vamp, Tag, A cappella, Rap, Exhortation, Fin (Ending), Outro.
+Section Types: Intro, Couplet, Pré-refrain, Refrain (Chorus), Post-refrain, Ritournelle (Refrain), Pont, Interlude, Instrumental, Solo, Breakdown, Turnaround, Vamp, Tag, A cappella, Rap, Exhortation, Fin (Ending), Outro, Modulation montante (Key Change Up), Modulation descendante (Key Change Down).
 
 Only the UI is translated. What the user stored in a Set is data and keeps its language: Song titles, Section Names, Track names. A new Section is named after its Section Type in English, because Section Names pick Guide Vocal samples, whose names are English in every language pack; a new Track is named in the UI language. A Guide Vocal Track's language is its own setting, separate from the UI language. Sample, cue, and click sound names come from the sample pack, key names stay letters (C, F#m), and shortcuts stay as Logic shows them.
 
@@ -167,6 +170,7 @@ Only the UI is translated. What the user stored in a Set is data and keeps its l
 - Repeats in an **Arrangement Item** become back-to-back copies of its Section in the timeline. The timeline is always computed from the Arrangement; it is never stored.
 - The **Arrangement Track**, the **Arrangement List**, and the Tracks show the same arranged Set.
 - **Transposition** changes the **Drone** key along with the Audio pitch.
+- A **Song** has zero or more **Drone Regions**; they never overlap.
 
 ## Resolved Ambiguities
 

@@ -8,6 +8,7 @@
  * boundary sits on a whole beat: bars by default, beats when snapping is
  * overridden (for pickups).
  */
+import { type DroneRegion, clampDroneRegions, cutDroneRegions, refitDroneRegions } from './drone';
 import { type SectionType, defaultSectionName } from './sectionTypes';
 import { type TempoMap, type TempoSegment, beatToSec, secToBeat, segmentAt } from './tempo';
 import { sameMeter } from './meter';
@@ -49,6 +50,11 @@ export interface Song {
   /** Song end boundary (whole beat). */
   endBeat: number;
   sections: readonly Section[];
+  /**
+   * Drone spans in source beats. Missing: one pad over the whole Song in the
+   * Song's key (never stored). Empty: the Song has no drone.
+   */
+  droneRegions?: readonly DroneRegion[];
 }
 
 export const MIN_SECTION_BEATS = 1;
@@ -225,7 +231,16 @@ export function setSongTempo(song: Song, tempo: TempoMap): { song: Song; merges:
     }
     remapped.push({ ...s, startBeat: beat });
   }
-  return { song: { ...song, tempo, startBeat, endBeat, sections: remapped }, merges };
+  // Drone regions keep their audio positions too.
+  const droneRegions =
+    song.droneRegions === undefined
+      ? undefined
+      : clampDroneRegions(
+          song.droneRegions.map((r) => ({ ...r, startBeat: remap(r.startBeat), endBeat: remap(r.endBeat) })),
+          startBeat,
+          endBeat,
+        );
+  return { song: { ...song, tempo, startBeat, endBeat, sections: remapped, ...(droneRegions ? { droneRegions } : {}) }, merges };
 }
 
 /** The whole-beat range Song boundaries must stay inside: the recording, or bar 1 to MAX_SONG_BEATS without one. */
@@ -247,14 +262,16 @@ export function trimSong(song: Song, edge: 'start' | 'end', beat: number): { son
     const keepFrom = Math.max(0, sectionIndexAtOrBefore(song, start));
     const removed = song.sections.slice(0, keepFrom).map((s) => s.id);
     const sections = song.sections.slice(keepFrom).map((s, i) => (i === 0 ? { ...s, startBeat: start } : s));
-    return { song: { ...song, startBeat: start, sections }, removed };
+    const droneRegions = song.droneRegions === undefined ? undefined : refitDroneRegions(song.droneRegions, song, start, song.endBeat);
+    return { song: { ...song, startBeat: start, sections, ...(droneRegions !== undefined ? { droneRegions } : {}) }, removed };
   }
   const end = Math.min(audio.endBeat, Math.max(b, song.startBeat + MIN_SECTION_BEATS));
   if (end === song.endBeat) return null;
   const sections = song.sections.filter((s, i) => i === 0 || end - s.startBeat >= MIN_SECTION_BEATS);
   const removed = song.sections.filter((s) => !sections.includes(s)).map((s) => s.id);
   const durationSec = hasAudio(song) ? song.durationSec : beatToSec(song.tempo, end);
-  return { song: { ...song, endBeat: end, durationSec, sections }, removed };
+  const droneRegions = song.droneRegions === undefined ? undefined : refitDroneRegions(song.droneRegions, song, song.startBeat, end);
+  return { song: { ...song, endBeat: end, durationSec, sections, ...(droneRegions !== undefined ? { droneRegions } : {}) }, removed };
 }
 
 /**
@@ -264,9 +281,12 @@ export function trimSong(song: Song, edge: 'start' | 'end', beat: number): { son
 export function splitSong(song: Song, atBeat: number, newSongId: string, title: string): { left: Song; right: Song } | null {
   const i = song.sections.findIndex((s) => s.startBeat === atBeat);
   if (i <= 0) return null;
+  // Source beats stay absolute; a region crossing the split is cut at it.
+  const leftDrones = song.droneRegions === undefined ? undefined : cutDroneRegions(song.droneRegions, song.startBeat, atBeat);
+  const rightDrones = song.droneRegions === undefined ? undefined : cutDroneRegions(song.droneRegions, atBeat, song.endBeat);
   return {
-    left: { ...song, endBeat: atBeat, sections: song.sections.slice(0, i) },
-    right: { ...song, id: newSongId, title, startBeat: atBeat, sections: song.sections.slice(i) },
+    left: { ...song, endBeat: atBeat, sections: song.sections.slice(0, i), ...(leftDrones !== undefined ? { droneRegions: leftDrones } : {}) },
+    right: { ...song, id: newSongId, title, startBeat: atBeat, sections: song.sections.slice(i), ...(rightDrones !== undefined ? { droneRegions: rightDrones } : {}) },
   };
 }
 
