@@ -11,7 +11,7 @@
  * already on this computer.
  */
 import { type SetDoc, audioIdsOf, normalizeSet } from '../domain/set';
-import { blobEntry, buildZip, readZip, readZipFile } from '../export/zip';
+import { type ZipFile, buildZip, readZip } from '../export/zip';
 
 export const CUED_EXTENSION = '.cued';
 export const CUED_VERSION = 1;
@@ -33,13 +33,13 @@ export function isCuedFile(file: File): boolean {
 export async function packSet({ doc, view, audio }: CuedContents, date = new Date()): Promise<Blob> {
   const json = (value: unknown) => new Blob([JSON.stringify(value)], { type: 'application/json' });
   const entries = [
-    await blobEntry('cued.json', json({ format: 'cued', version: CUED_VERSION })),
-    await blobEntry('set.json', json(doc)),
-    ...(view === null ? [] : [await blobEntry('view.json', json(view))]),
+    { name: 'cued.json', data: json({ format: 'cued', version: CUED_VERSION }) },
+    { name: 'set.json', data: json(doc) },
+    ...(view === null ? [] : [{ name: 'view.json', data: json(view) }]),
   ];
   for (const audioId of audioIdsOf(doc)) {
     const blob = audio.get(audioId);
-    if (blob) entries.push(await blobEntry(AUDIO_DIR + audioId, blob));
+    if (blob) entries.push({ name: AUDIO_DIR + audioId, data: blob });
   }
   return buildZip(entries, date);
 }
@@ -47,7 +47,7 @@ export async function packSet({ doc, view, audio }: CuedContents, date = new Dat
 const NOT_CUED = 'This is not a Cued file.';
 
 export async function unpackSet(file: Blob): Promise<CuedContents> {
-  let files;
+  let files: ZipFile[];
   try {
     files = await readZip(file);
   } catch {
@@ -58,7 +58,7 @@ export async function unpackSet(file: Blob): Promise<CuedContents> {
     const entry = byName.get(name);
     if (!entry) return undefined;
     try {
-      return JSON.parse(new TextDecoder().decode(await readZipFile(entry))) as unknown;
+      return JSON.parse(await (await entry.read()).text()) as unknown;
     } catch {
       throw new Error(`“${name}” is damaged.`);
     }
@@ -75,8 +75,7 @@ export async function unpackSet(file: Blob): Promise<CuedContents> {
   for (const audioId of audioIdsOf(doc)) {
     const entry = byName.get(AUDIO_DIR + audioId);
     if (!entry) continue;
-    await readZipFile(entry); // checks the CRC
-    audio.set(audioId, entry.data);
+    audio.set(audioId, await readChecked(entry));
   }
   return { doc: normalizeSet(doc), view: isRecord(view) ? view : null, audio };
 }
@@ -98,6 +97,15 @@ export function asNewSet({ doc, view, audio }: CuedContents, makeId: () => strin
 /** A file name for the Set: its title without characters that file systems reject. */
 export function cuedFileName(title: string): string {
   return `${title.replace(/[\\/:*?"<>|]/g, '-').trim() || 'Untitled Set'}${CUED_EXTENSION}`;
+}
+
+/** A file's bytes; a CRC mismatch means the file is damaged. */
+async function readChecked(entry: ZipFile): Promise<Blob> {
+  try {
+    return await entry.read();
+  } catch {
+    throw new Error(`“${entry.name}” is damaged.`);
+  }
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

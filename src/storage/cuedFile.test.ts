@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { type Action, idFactory, reduce } from '../domain/project';
 import { type SetDoc, createSet } from '../domain/set';
 import { constantTempo } from '../domain/tempo';
-import { blobEntry, buildZip, crc32, readZip, readZipFile } from '../export/zip';
+import { buildZip, readZip } from '../export/zip';
 import { asNewSet, cuedFileName, packSet, unpackSet } from './cuedFile';
 
 /** A Set with a recording split into two Songs (one shared audio id), a Song without a recording, and a demo Song. */
@@ -70,40 +70,17 @@ describe('.cued files', () => {
 
   it('rejects files that are not .cued files', async () => {
     await expect(unpackSet(new Blob(['not a zip']))).rejects.toThrow('This is not a Cued file.');
-    const other = buildZip([await blobEntry('readme.txt', new Blob(['hi']))]);
+    const other = await buildZip([{ name: 'readme.txt', data: new Blob(['hi']) }]);
     await expect(unpackSet(other)).rejects.toThrow('This is not a Cued file.');
   });
 
   it('rejects files from a newer version', async () => {
-    const zip = buildZip([await blobEntry('cued.json', new Blob([JSON.stringify({ format: 'cued', version: 99 })]))]);
+    const zip = await buildZip([{ name: 'cued.json', data: new Blob([JSON.stringify({ format: 'cued', version: 99 })]) }]);
     await expect(unpackSet(zip)).rejects.toThrow('newer version');
   });
 
   it('names the file after the Set', () => {
     expect(cuedFileName('Sunday 12/1: AM')).toBe('Sunday 12-1- AM.cued');
     expect(cuedFileName('  ')).toBe('Untitled Set.cued');
-  });
-});
-
-describe('zip reader', () => {
-  it('reads back what buildZip stores', async () => {
-    const data = new TextEncoder().encode('hello');
-    const files = await readZip(buildZip([await blobEntry('a/é.txt', new Blob([data])), await blobEntry('empty', new Blob([]))]));
-    expect(files.map((f) => [f.name, f.data.size, f.crc])).toEqual([['a/é.txt', 5, crc32(data)], ['empty', 0, 0]]);
-    expect(await readZipFile(files[0]!)).toEqual(data);
-  });
-
-  it('rejects compressed entries', async () => {
-    const zip = await bytes(buildZip([await blobEntry('x', new Blob(['hello']))]));
-    const dir = zip.length - 22 - 46 - 1;
-    new DataView(zip.buffer).setUint16(dir + 10, 8, true); // deflate
-    await expect(readZip(new Blob([zip]))).rejects.toThrow('compressed');
-  });
-
-  it('notices damaged data', async () => {
-    const zip = await bytes(buildZip([await blobEntry('x', new Blob(['hello']))]));
-    zip[30 + 1] = 0;
-    const [file] = await readZip(new Blob([zip]));
-    await expect(readZipFile(file!)).rejects.toThrow('damaged');
   });
 });
