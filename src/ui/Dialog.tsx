@@ -10,7 +10,8 @@ import { accentsText, nextAccent, parseAccents } from '../domain/meter';
 export type Field =
   | { key: string; label: string; kind: 'text'; value: string; placeholder?: string }
   | { key: string; label: string; kind: 'number'; value: number; min?: number; max?: number; step?: number; suffix?: string }
-  | { key: string; label: string; kind: 'select'; value: string; options: Array<{ value: string; label: string }> }
+  /** `wide` stretches the menu to the width of the text fields. */
+  | { key: string; label: string; kind: 'select'; value: string; options: Array<{ value: string; label: string }>; wide?: boolean }
   /**
    * The pulses of a bar as dots, like the Quad Cortex metronome; clicking a dot
    * cycles plain, accented, silent. The value is accent text (meter.ts), and
@@ -29,6 +30,8 @@ export interface PromptSpec {
   list?: readonly string[];
   fields: Field[];
   submitLabel?: string;
+  /** A wider sheet, for fields with long values. */
+  wide?: boolean;
   /** Returns an error message to show, or null when the values are fine. */
   validate?: (values: Record<string, string>) => string | null;
   /** Adjusts other fields when one changes, e.g. a name that follows a type. Gets the new and the previous values. */
@@ -91,7 +94,7 @@ function Sheet({ spec, onClose }: { spec: PromptSpec; onClose: (values: Values |
   return createPortal(
     <div className="sheet-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onClose(null)}>
       <form
-        className="sheet"
+        className={spec.wide ? 'sheet wide' : 'sheet'}
         role="dialog"
         aria-label={spec.title}
         onSubmit={(e) => {
@@ -135,7 +138,7 @@ function Sheet({ spec, onClose }: { spec: PromptSpec; onClose: (values: Values |
               ) : f.kind === 'select' ? (
                 <select
                   ref={i === 0 ? (el) => void (first.current = el) : undefined}
-                  className="select"
+                  className={f.wide ? 'select wide' : 'select'}
                   value={values[f.key]}
                   onChange={(e) => change(f.key, e.target.value)}
                 >

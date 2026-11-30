@@ -15,15 +15,14 @@ import { type SetDoc, songsInOrder } from '../domain/set';
 export const STEM_NAME_TOKENS = ['Number', 'Track', 'Set', 'Tempo', 'Key', 'Date', 'Time'] as const;
 export type StemNameToken = (typeof STEM_NAME_TOKENS)[number];
 
-export const DEFAULT_STEM_PATTERN = '{Number} {Track}';
+export const DEFAULT_STEM_PATTERN = '{Set} - {Tempo} - {Key} - {Number} {Track}';
 
 /** The choices of the File Names menu in the export sheet; "Custom" is any other pattern. */
 export const STEM_NAME_PRESETS: ReadonlyArray<{ label: string; pattern: string }> = [
-  { label: 'Track Number and Name', pattern: DEFAULT_STEM_PATTERN },
+  { label: 'Track Number and Name', pattern: '{Number} {Track}' },
   { label: 'Track Name', pattern: '{Track}' },
   { label: 'Set, Track Number and Name', pattern: '{Set} - {Number} {Track}' },
-  { label: 'Set, Tempo, Key, Track Number and Name', pattern: '{Set} - {Tempo} - {Key} - {Number} {Track}' },
-  { label: 'Date, Time, Set, Track Number and Name', pattern: '{Date} {Time} - {Set} - {Number} {Track}' },
+  { label: 'Set, Tempo, Key, Track Number and Name', pattern: DEFAULT_STEM_PATTERN },
 ];
 
 /** The values that are the same for every stem of one export. */

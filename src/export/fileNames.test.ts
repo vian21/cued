@@ -3,7 +3,7 @@ import { type HistoryAction, historyReducer, initialHistory } from '../domain/hi
 import { idFactory } from '../domain/project';
 import { createSet } from '../domain/set';
 import { constantTempo, setTempoChange } from '../domain/tempo';
-import { DEFAULT_STEM_PATTERN, STEM_NAME_PRESETS, type SetNameValues, safeFileName, setNameValues, stemFileNames, stemsZipName } from './fileNames';
+import { STEM_NAME_PRESETS, type SetNameValues, safeFileName, setNameValues, stemFileNames, stemsZipName } from './fileNames';
 
 const setOf = (actions: HistoryAction[]) => actions.reduce(historyReducer, initialHistory(createSet('set', 'Sunday AM', idFactory('t')))).present;
 const insert = (songId: string, bpm: number, key: string | null): HistoryAction[] => [
@@ -19,7 +19,7 @@ const tracks = [
 
 describe('stem file names', () => {
   it('default to Track number and name', () => {
-    expect(stemFileNames(DEFAULT_STEM_PATTERN, tracks, values)).toEqual(['01 Audio.wav', '02 Click.wav']);
+    expect(stemFileNames('{Number} {Track}', tracks, values)).toEqual(['01 Audio.wav', '02 Click.wav']);
   });
 
   it('fill in every token, in any case', () => {
@@ -43,7 +43,7 @@ describe('stem file names', () => {
   });
 
   it('are made safe', () => {
-    expect(stemFileNames(DEFAULT_STEM_PATTERN, [{ number: 3, name: 'Guide: EN/FR' }], values)).toEqual(['03 Guide- EN-FR.wav']);
+    expect(stemFileNames('{Number} {Track}', [{ number: 3, name: 'Guide: EN/FR' }], values)).toEqual(['03 Guide- EN-FR.wav']);
     expect(stemFileNames('{Set} {Track}', [tracks[0]!], { ...values, Set: 'Service 12/1 "AM"' })).toEqual(['Service 12-1 -AM- Audio.wav']);
   });
 

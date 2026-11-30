@@ -50,6 +50,7 @@ export function useStemExport(params: {
     const v = await prompt({
       title: 'Export All Tracks as Audio Files',
       submitLabel: 'Export',
+      wide: true,
       fields: [
         ...set.tracks.map((t, i) => ({ key: `track:${t.id}`, label: i === 0 ? 'Tracks:' : '', kind: 'checkbox' as const, value: true, text: t.name })),
         { key: 'rate', label: 'Sample Rate:', kind: 'select', value: '48000', options: SAMPLE_RATES.map((r) => ({ value: String(r), label: `${r / 1000} kHz` })) },
@@ -60,6 +61,7 @@ export function useStemExport(params: {
           label: 'File Names:',
           kind: 'select',
           value: DEFAULT_STEM_PATTERN,
+          wide: true,
           options: [...STEM_NAME_PRESETS.map((p) => ({ value: p.pattern, label: p.label })), { value: '', label: 'Custom' }],
         },
         { key: 'pattern', label: 'Pattern:', kind: 'text', value: DEFAULT_STEM_PATTERN },
