@@ -15,14 +15,8 @@
   --sidebar: #2f2f2f;
   --raised: #4d4d4d;
   --active: #5e5e5e;
-  --hover: #666;
   --inset: #242424;
   --row: #505050;
-  --row-selected: #6c6c6c;
-  --lane: #2e2e2e;
-  --lane-selected: #3a3a3a;
-  --grid-bar: #494949;
-  --grid-beat: #383838;
   --ruler-top: #4b4b4b;
   --ruler-bottom: #333;
   --lcd: #202229;
@@ -33,7 +27,6 @@
   --text: #f2f2f2;
   --muted: #c4c4c4;
   --faint: #9c9c9c;
-  --line: rgb(255 255 255 / 0.08);
   --line-strong: rgb(255 255 255 / 0.15);
   --seam: rgb(0 0 0 / 0.45);
   --sheen: rgb(255 255 255 / 0.12);
@@ -44,7 +37,6 @@
   --orange: #f2973a;
   --red: #f04a48;
   --cyan: #47b8e8;
-  --overlay: rgb(0 0 0 / 0.5);
   --shadow: rgb(0 0 0 / 0.6);
 
   --control-bar: 58px;
