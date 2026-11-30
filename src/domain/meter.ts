@@ -1,7 +1,7 @@
 /**
- * Time signatures, typed either the Dorico way or in the metr shorthand
+ * Time signatures, typed either as a plain signature or in the metr shorthand
  * (metr.ts), never a mix of the two:
- * - Dorico: `7/8`, `4/4`, or an additive top such as `2+2+3/8`
+ * - plain: `4/4`, `7/8`
  * - metr: `3+2` (5/8), with `*` to repeat (`3*2+2`), `[ ]` to nest
  *   (`[3+2]*2`), and `:` for tuplets (`3:2+2` puts 3 pulses in the time of 2,
  *   then 2); metr works out the signature from the tree
@@ -46,21 +46,21 @@ export interface ParsedSignature {
   groupStarts: number[];
 }
 
-/** A Dorico time signature: a number, or numbers joined by `+`, over a number. */
-const DORICO = /^\s*(\d+(?:\s*\+\s*\d+)*)\s*\/\s*(\d+)\s*$/;
+/** A plain time signature: a number over a number. */
+const PLAIN = /^\s*(\d+)\s*\/\s*(\d+)\s*$/;
 
-/** Parses a time signature, Dorico (`7/8`, `2+2+3/8`) or metr (`3+2`, `3:2+2`). */
+/** Parses a time signature, plain (`4/4`, `7/8`) or metr (`3+2`, `3:2+2`). */
 export function parseSignature(text: string): ParsedSignature | null {
-  const dorico = DORICO.exec(text);
-  if (!dorico && text.includes('/')) return null;
-  const top = dorico ? dorico[1]! : text;
+  const plainSig = PLAIN.exec(text);
+  if (!plainSig && text.includes('/')) return null;
+  const top = plainSig ? plainSig[1]! : text;
   const tree = treeOf(top);
   if (!tree) return null;
   let beatsPerBar: number;
   let beatUnit: number;
-  if (dorico) {
+  if (plainSig) {
     beatsPerBar = tree.getTrueWidth();
-    beatUnit = Number(dorico[2]);
+    beatUnit = Number(plainSig[2]);
   } else {
     [beatsPerBar, beatUnit] = tree.getTimeSignature().split('/').map(Number) as [number, number];
   }
@@ -133,15 +133,13 @@ const EPS = 1e-9;
 export const meterText = (meter: Pick<MeterFields, 'beatsPerBar' | 'beatUnit'>): string => `${meter.beatsPerBar}/${meter.beatUnit ?? 4}`;
 
 /**
- * The time signature to edit: Dorico (`7/8`, `2+2+3/8`) when it can say it,
- * else the metr shorthand (`3:2+2`, `4` is 1/4 in metr).
+ * The time signature to edit: plain (`7/8`) without a grouping, else the
+ * metr shorthand (`2+2+3`, `3:2+2`; `4` is 1/4 in metr).
  */
 export function signatureText(meter: Pick<MeterFields, 'beatsPerBar' | 'beatUnit' | 'grouping'>): string {
   const sig = meterText(meter);
-  if (!meter.grouping) return sig;
-  const explicit = `${meter.grouping}/${meter.beatUnit ?? 4}`;
-  const same = (p: ParsedSignature | null) => p !== null && meterText(p) === sig;
-  return same(parseSignature(explicit)) ? explicit : same(parseSignature(meter.grouping)) ? meter.grouping : sig;
+  const metr = meter.grouping && parseSignature(meter.grouping);
+  return metr && meterText(metr) === sig ? meter.grouping! : sig;
 }
 
 /**

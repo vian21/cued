@@ -357,8 +357,8 @@ export function commands(ws: Workspace) {
       if (change) dispatch({ type: 'song/setTempo', songId: change.songId, tempo: removeTempoChange(change.tempo, change.startBeat) });
     },
     /**
-     * Time Signature at the bar holding `outBeat`, typed as `7/8`, `2+2+3/8`,
-     * or metr shorthand alone (`3+2`), and the click's accent on each pulse.
+     * Time Signature at the bar holding `outBeat`, typed plain (`7/8`) or in
+     * metr shorthand (`2+2+3`), and the click's accent on each pulse.
      */
     editSignatureAt: async (outBeat: number) => {
       const empty = set.order.length === 0;
