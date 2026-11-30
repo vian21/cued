@@ -31,10 +31,14 @@ const CHANNELS = 2;
 /** A WAV file stores its size in 32 bits, so one stem stays under 4 GB. */
 const MAX_WAV_BYTES = 0xffffffff;
 
+/** Frames in each stem: the Set and its tail. */
+export function stemFrames(plan: PlaybackPlan, options: StemOptions): number {
+  return Math.ceil((plan.durationSec + TAIL_SEC) * options.sampleRate);
+}
+
 /** Bytes of one stem, to refuse an export that is too long before rendering. */
 export function stemBytes(plan: PlaybackPlan, options: StemOptions): number {
-  const frames = Math.ceil((plan.durationSec + TAIL_SEC) * options.sampleRate);
-  return 44 + frames * CHANNELS * (options.bitDepth / 8);
+  return 44 + stemFrames(plan, options) * CHANNELS * (options.bitDepth / 8);
 }
 
 export async function renderStems(params: {
@@ -43,6 +47,8 @@ export async function renderStems(params: {
   recordings: ReadonlyMap<string, AudioBuffer>;
   loadSample: (url: string) => Promise<AudioBuffer | null>;
   options: StemOptions;
+  /** Small files zipped after the stems, such as the Live Set. */
+  extras?: readonly ZipInput[];
   /** Called with the share done, 0 to 1. */
   onProgress?: (done: number) => void;
   signal?: AbortSignal;
@@ -56,7 +62,7 @@ export async function renderStems(params: {
   const voices = planVoices(plan, (source) => bufferOf(source)?.duration ?? null);
 
   const sr = options.sampleRate;
-  const frames = Math.ceil((plan.durationSec + TAIL_SEC) * sr);
+  const frames = stemFrames(plan, options);
   const windowFrames = WINDOW_SEC * sr;
   const windows = Math.ceil(frames / windowFrames);
   const entries: ZipInput[] = [];
@@ -91,5 +97,5 @@ export async function renderStems(params: {
     }
     entries.push({ name: track.fileName, data: new Blob(parts) });
   }
-  return buildZip(entries);
+  return buildZip([...entries, ...(params.extras ?? [])]);
 }

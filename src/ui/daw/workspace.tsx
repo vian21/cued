@@ -31,6 +31,8 @@ export interface Workspace {
   insertFiles: (files: readonly File[], index: number, trackId?: string) => Promise<void>;
   /** Export All Tracks as Audio Files: the sheet, then a zip of WAV stems. */
   exportStems: () => Promise<void>;
+  /** Export Project as Ableton Live Set: the same sheet, then a zip of the stems and a `.als`. */
+  exportAbleton: () => Promise<void>;
   /** Width of the timeline in beats, including empty space after the end. */
   timelineBeats: number;
   /** Output beat under the playhead. */

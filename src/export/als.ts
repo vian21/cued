@@ -26,7 +26,7 @@ import type { SetDoc, TrackKind } from '../domain/set';
 import type { SetProjection } from '../domain/setProjection';
 import { type TempoMap, type TempoSegment, beatToSec, beatUnitOf, secToBeat } from '../domain/tempo';
 import { exportMarkers } from './markers';
-import { safeFileName } from './zip';
+import { safeFileName } from './fileNames';
 
 export interface AlsStem {
   /** Track name. */

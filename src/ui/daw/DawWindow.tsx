@@ -104,7 +104,7 @@ export function DawWindow({ onClose }: { onClose: () => void }) {
     [set, audio],
   );
   // In a non-empty Set the plan runs to the end of the Set, which is what stems cover.
-  const stems = useStemExport({ set, plan, recordings: buffers, problems, mix: view.mix, prompt });
+  const stems = useStemExport({ set, projection, plan, recordings: buffers, problems, mix: view.mix, prompt });
 
   const playheadBeat = secToBeat(projection.tempo, transport.position);
   const ws: Workspace = {
@@ -120,6 +120,7 @@ export function DawWindow({ onClose }: { onClose: () => void }) {
     prompt,
     insertFiles,
     exportStems: stems.exportStems,
+    exportAbleton: stems.exportAbleton,
     timelineBeats: projection.totalBeats + tailBeats,
     playheadBeat,
     currentSong: songAt(projection, playheadBeat) ?? projection.songs[0] ?? null,
