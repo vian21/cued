@@ -10,6 +10,7 @@
  * already on this computer.
  */
 import { type SetDoc, audioIdsOf, normalizeSet } from '../domain/set';
+import { safeFileName } from '../export/fileNames';
 import { type ZipFile, buildZip, readZip } from '../export/zip';
 
 export const CUED_EXTENSION = '.cued';
@@ -94,7 +95,7 @@ export function asNewSet({ doc, view, audio }: CuedContents, makeId: () => strin
 
 /** A file name for the Set: its title without characters that file systems reject. */
 export function cuedFileName(title: string): string {
-  return `${title.replace(/[\\/:*?"<>|]/g, '-').trim() || 'Untitled Set'}${CUED_EXTENSION}`;
+  return `${safeFileName(title, 'Untitled Set')}${CUED_EXTENSION}`;
 }
 
 /** A file's bytes; a CRC mismatch means the file is damaged. */
