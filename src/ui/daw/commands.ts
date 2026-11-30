@@ -4,7 +4,7 @@
  * Positions are output beats on the Set timeline unless named otherwise.
  */
 import type { CountInBars } from '../../domain/arrangement';
-import { accentsOf, accentsText, defaultAccents, meterFields, parseAccents, parseSignature, signatureText } from '../../domain/meter';
+import { type MeterFields, accentsOf, accentsText, defaultAccents, meterFields, parseAccents, parseSignature, signatureText } from '../../domain/meter';
 import { SONG_KEYS } from '../../domain/keys';
 import type { Action } from '../../domain/project';
 import { addTap, tapBpm } from '../../domain/tapTempo';
@@ -50,7 +50,8 @@ interface SongSheetValues {
   title: string;
   bars: number;
   bpm: number;
-  beatsPerBar: number;
+  /** The opening meter, edited as a time signature. */
+  meter: MeterFields;
   key: string | null;
   /** Length of the Song's recording; null for a Song without one, whose length is set in bars. */
   recordingSec: number | null;
@@ -64,10 +65,11 @@ interface SongSheetValues {
 function songSheet(title: string, submitLabel: string, init: SongSheetValues): PromptSpec {
   const rec = init.recordingSec;
   const bars: PromptSpec['fields'] = rec === null ? [{ key: 'bars', label: 'Length (bars):', kind: 'number', value: init.bars, min: 1, max: MAX_SONG_BEATS / 16, step: 1 }] : [];
+  const beats = (x: Record<string, string>) => parseSignature(x['sig'] ?? '')?.beatsPerBar ?? NaN;
   const duration: PromptSpec['fields'][number] =
     rec === null
-      ? { key: 'duration', label: 'Duration:', kind: 'computed', compute: (x) => formatDuration((Number(x['bars']) * Number(x['beats']) * 60) / Number(x['bpm'])) }
-      : { key: 'duration', label: 'Length:', kind: 'computed', compute: (x) => `${formatDuration(rec)} · ${Math.round((rec * Number(x['bpm'])) / 60 / Number(x['beats']))} bars` };
+      ? { key: 'duration', label: 'Duration:', kind: 'computed', compute: (x) => formatDuration((Number(x['bars']) * beats(x) * 60) / Number(x['bpm'])) }
+      : { key: 'duration', label: 'Length:', kind: 'computed', compute: (x) => `${formatDuration(rec)} · ${Math.round((rec * Number(x['bpm'])) / 60 / beats(x))} bars` };
   return {
     title,
     submitLabel,
@@ -75,18 +77,17 @@ function songSheet(title: string, submitLabel: string, init: SongSheetValues): P
       { key: 'title', label: 'Name:', kind: 'text', value: init.title },
       ...bars,
       { key: 'bpm', label: 'Tempo (bpm):', kind: 'number', value: init.bpm, min: MIN_BPM, max: MAX_BPM, step: 1 },
-      { key: 'beats', label: 'Beats per bar:', kind: 'number', value: init.beatsPerBar, min: 1, max: 16, step: 1 },
+      { key: 'sig', label: 'Signature:', kind: 'text', value: signatureText(init.meter) },
       duration,
       { key: 'key', label: 'Key:', kind: 'select', value: init.key ?? '', options: [{ value: '', label: 'Not Set' }, ...SONG_KEYS.map((k) => ({ value: k, label: k }))] },
     ],
     validate: (x) => {
       const bars = Number(x['bars'] ?? 1);
       const bpm = Number(x['bpm']);
-      const beats = Number(x['beats']);
       if (!x['title']?.trim()) return 'Enter a name.';
-      if (!Number.isInteger(bars) || bars < 1 || bars * beats > MAX_SONG_BEATS) return 'Enter a whole number of bars.';
-      if (!Number.isFinite(bpm) || bpm < MIN_BPM || bpm > MAX_BPM) return `Enter a tempo between ${MIN_BPM} and ${MAX_BPM} bpm.`;
-      return Number.isInteger(beats) && beats >= 1 && beats <= 16 ? null : 'Enter 1 to 16 beats per bar.';
+      if (!parseSignature(x['sig'] ?? '')) return 'Invalid Signature';
+      if (!Number.isInteger(bars) || bars < 1 || bars * beats(x) > MAX_SONG_BEATS) return 'Enter a whole number of bars.';
+      return Number.isFinite(bpm) && bpm >= MIN_BPM && bpm <= MAX_BPM ? null : `Enter a tempo between ${MIN_BPM} and ${MAX_BPM} bpm.`;
     },
   };
 }
@@ -96,7 +97,7 @@ function songFields(v: Record<string, string>) {
     title: v['title']!.trim(),
     bars: Number(v['bars'] ?? 0),
     key: v['key'] || null,
-    opening: { bpm: Number(v['bpm']), beatsPerBar: Number(v['beats']) },
+    opening: { bpm: Number(v['bpm']), ...meterFields(v['sig'] ?? '')! },
   };
 }
 
@@ -246,7 +247,8 @@ export function commands(ws: Workspace) {
         songSheet('New Song', 'Create', {
           title: `Song ${set.order.length + 1}`,
           bars: 64,
-          ...set.tempo,
+          bpm: set.tempo.bpm,
+          meter: set.tempo,
           key: set.key,
           recordingSec: null,
         }),
@@ -267,7 +269,7 @@ export function commands(ws: Workspace) {
           title: s.title,
           bars: Math.round((s.endBeat - s.startBeat) / last.beatsPerBar),
           bpm: first.bpm,
-          beatsPerBar: first.beatsPerBar,
+          meter: first,
           key: s.key,
           recordingSec: hasAudio(s) ? beatToSec(s.tempo, s.endBeat) - beatToSec(s.tempo, s.startBeat) : null,
         }),

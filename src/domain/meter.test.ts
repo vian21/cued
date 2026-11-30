@@ -23,34 +23,36 @@ describe('metr shorthand', () => {
 
 describe('time signatures', () => {
   it('reads a signature, a grouped one, or metr alone', () => {
-    expect(['4/4', '7/8', ' 6 / 8 ', '2+2+3/8', '[3+2]*2/8', '3:2+2/4', '3+2', '2+2+3', '4+4+4'].map(sig)).toEqual([
+    expect(['4/4', '7/8', ' 6 / 8 ', '2+2+3/8', '3+2', '2+2+3', '4+4+4', '[3+2]*2', '3:2+2'].map(sig)).toEqual([
       '4/4',
       '7/8',
       '6/8',
       '7/8 2+2+3',
-      '10/8 [3+2]*2',
-      '4/4 3:2+2',
       '5/8 3+2',
       '7/8 2+2+3',
       '3/4 4+4+4',
+      '10/16 [3+2]*2',
+      '2/4 3:2+2',
     ]);
   });
 
   it('places pulses, tuplets and subdivisions included', () => {
     expect(parseSignature('2+2+3/8')).toMatchObject({ pulses: [0, 1, 2, 3, 4, 5, 6], groupStarts: [0, 2, 4] });
-    const tuplet = parseSignature('3:2+2/4')!;
-    expect([round(tuplet.pulses), tuplet.groupStarts]).toEqual([[0, 0.667, 1.333, 2, 3], [0, 3]]);
+    // A triplet in the time of two eighths, then two eighths: 2/4.
+    const tuplet = parseSignature('3:2+2')!;
+    expect([round(tuplet.pulses), tuplet.groupStarts]).toEqual([[0, 0.333, 0.667, 1, 1.5], [0, 3]]);
     // 4+4+4 is three beats of four sixteenths each.
     expect(round(parseSignature('4+4+4')!.pulses).slice(0, 5)).toEqual([0, 0.25, 0.5, 0.75, 1]);
   });
 
   it('rejects what does not parse or does not fit a bar', () => {
-    for (const bad of ['', '7/7', '7/0', '7/', '/8', '7/8/8', '3++2', '4*', '0+3', '3a/4', '33/4', '3*0/4', 'x']) expect([bad, parseSignature(bad)]).toEqual([bad, null]);
+    // Dorico or metr, never a mix: `3+2*4/8` and `3:2+2/4` are neither.
+    for (const bad of ['', '7/7', '7/0', '7/', '/8', '7/8/8', '3++2', '4*', '0+3', '3a/4', '33/4', '3+2*4/8', '3:2+2/4', '[3+2]/8', 'x']) expect([bad, parseSignature(bad)]).toEqual([bad, null]);
   });
 
   it('gives the text to edit back with its bottom number, unless only metr can say it', () => {
-    const texts = ['4/4', '7/8', '2+2+3/8', '3+2', '3:2+2/4', '4+4+4'];
-    expect(texts.map((t) => signatureText(meterFields(t)!))).toEqual(['4/4', '7/8', '2+2+3/8', '3+2/8', '3:2+2/4', '4+4+4']);
+    const texts = ['4/4', '7/8', '2+2+3/8', '3+2', '3:2+2', '4+4+4', '[3+2]*2'];
+    expect(texts.map((t) => signatureText(meterFields(t)!))).toEqual(['4/4', '7/8', '2+2+3/8', '3+2/8', '3:2+2', '4+4+4', '[3+2]*2']);
   });
 });
 
@@ -58,7 +60,7 @@ describe('accents', () => {
   it('accents the first pulse of each group by default', () => {
     expect(accentsText(defaultAccents(parseSignature('2+2+3/8')!))).toBe('x.x.x..');
     expect(accentsText(defaultAccents(parseSignature('4/4')!))).toBe('x...');
-    expect(accentsText(defaultAccents(parseSignature('3:2+2/4')!))).toBe('x..x.');
+    expect(accentsText(defaultAccents(parseSignature('3:2+2')!))).toBe('x..x.');
   });
 
   it('uses custom accents of the right length', () => {

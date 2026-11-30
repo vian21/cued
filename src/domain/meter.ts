@@ -1,10 +1,10 @@
 /**
- * Time signatures, typed the Dorico way or in the metr shorthand (metr.ts):
- * - `7/8`, `4/4`: beats per bar over the beat's note value
- * - `2+2+3/8`: a grouped bar; `+` joins groups, `*` repeats (`3*2+2`),
- *   `[ ]` nests (`[3+2]*2`), and `:` makes a tuplet (`3:2+2/4` puts 3 pulses
- *   in the time of 2 beats, then 2 beats: 5 pulses in a bar of 4)
- * - `3+2`: metr alone, where metr works out the signature (5/8)
+ * Time signatures, typed either the Dorico way or in the metr shorthand
+ * (metr.ts), never a mix of the two:
+ * - Dorico: `7/8`, `4/4`, or an additive top such as `2+2+3/8`
+ * - metr: `3+2` (5/8), with `*` to repeat (`3*2+2`), `[ ]` to nest
+ *   (`[3+2]*2`), and `:` for tuplets (`3:2+2` puts 3 pulses in the time of 2,
+ *   then 2); metr works out the signature from the tree
  *
  * The tree's leaves are the bar's pulses, spread over the bar as metr spreads
  * them, and the click plays every pulse with its own accent, like the Quad
@@ -46,20 +46,23 @@ export interface ParsedSignature {
   groupStarts: number[];
 }
 
-/** Parses a time signature: `7/8`, `2+2+3/8`, `3:2+2/4`, or metr alone (`3+2`). */
+/** A Dorico time signature: a number, or numbers joined by `+`, over a number. */
+const DORICO = /^\s*(\d+(?:\s*\+\s*\d+)*)\s*\/\s*(\d+)\s*$/;
+
+/** Parses a time signature, Dorico (`7/8`, `2+2+3/8`) or metr (`3+2`, `3:2+2`). */
 export function parseSignature(text: string): ParsedSignature | null {
-  const [top = '', bottom, ...rest] = text.split('/');
-  if (rest.length > 0) return null;
+  const dorico = DORICO.exec(text);
+  if (!dorico && text.includes('/')) return null;
+  const top = dorico ? dorico[1]! : text;
   const tree = treeOf(top);
   if (!tree) return null;
   let beatsPerBar: number;
   let beatUnit: number;
-  if (bottom === undefined) {
-    [beatsPerBar, beatUnit] = tree.getTimeSignature().split('/').map(Number) as [number, number];
-  } else {
-    if (!/^\s*\d+\s*$/.test(bottom)) return null;
+  if (dorico) {
     beatsPerBar = tree.getTrueWidth();
-    beatUnit = Number(bottom);
+    beatUnit = Number(dorico[2]);
+  } else {
+    [beatsPerBar, beatUnit] = tree.getTimeSignature().split('/').map(Number) as [number, number];
   }
   if (!Number.isInteger(beatsPerBar) || beatsPerBar < 1 || beatsPerBar > MAX_BEATS) return null;
   if (!(BEAT_UNITS as readonly number[]).includes(beatUnit)) return null;
@@ -130,8 +133,8 @@ const EPS = 1e-9;
 export const meterText = (meter: Pick<MeterFields, 'beatsPerBar' | 'beatUnit'>): string => `${meter.beatsPerBar}/${meter.beatUnit ?? 4}`;
 
 /**
- * The time signature to edit: `7/8`, `2+2+3/8`, or the metr shorthand alone
- * when metr works the signature out from it (`4` is 1/4 in metr).
+ * The time signature to edit: Dorico (`7/8`, `2+2+3/8`) when it can say it,
+ * else the metr shorthand (`3:2+2`, `4` is 1/4 in metr).
  */
 export function signatureText(meter: Pick<MeterFields, 'beatsPerBar' | 'beatUnit' | 'grouping'>): string {
   const sig = meterText(meter);

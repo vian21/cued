@@ -199,10 +199,10 @@ describe('Set', () => {
 
   it('saves the Song settings in one undo step', () => {
     const h = run([{ type: 'song/create', songId: 'N', title: 'New', bars: 16, tempo: constantTempo(100), key: null, idSeed: 'n' }]);
-    const edited = run([{ type: 'song/edit', songId: 'N', title: 'Renamed', key: 'E', opening: { bpm: 72, beatsPerBar: 6 }, bars: 10, idSeed: 'e' }], h);
+    const edited = run([{ type: 'song/edit', songId: 'N', title: 'Renamed', key: 'E', opening: { bpm: 72, beatsPerBar: 7, beatUnit: 8, grouping: '2+2+3' }, bars: 10, idSeed: 'e' }], h);
     const song = edited.present.songs['N']!.song;
-    expect(song).toMatchObject({ title: 'Renamed', key: 'E', endBeat: 60 });
-    expect(song.tempo.segments).toEqual([{ startBeat: 0, bpm: 72, beatsPerBar: 6 }]);
+    expect(song).toMatchObject({ title: 'Renamed', key: 'E', endBeat: 70 });
+    expect(song.tempo.segments).toEqual([{ startBeat: 0, bpm: 72, beatsPerBar: 7, beatUnit: 8, grouping: '2+2+3' }]);
     expect(historyReducer(edited, { type: 'history/undo' }).present).toBe(h.present);
   });
 

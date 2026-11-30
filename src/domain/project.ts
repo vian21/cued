@@ -29,6 +29,7 @@ import {
 } from './arrangement';
 import type { SectionType } from './sectionTypes';
 import { type Gap, type SetDoc, type SetTempo, type SongDoc, type TrackKind, type TrackPatch, NO_GAP, audioTrackOf, clampGap, clampSetTempo, newTrack, updateTrack } from './set';
+import { signatureText } from './meter';
 import {
   type AudioSource,
   type SectionId,
@@ -123,7 +124,7 @@ export type SongAction =
       songId: string;
       title: string;
       key: string | null;
-      opening: { bpm: number; beatsPerBar: number };
+      opening: SetTempo;
       bars?: number;
       idSeed: string;
     }
@@ -410,14 +411,15 @@ function reduceSong(state: SetDoc, action: SongAction): ReduceResult {
       step({ type: 'song/rename', songId: song.id, title: action.title });
       step({ type: 'song/setKey', songId: song.id, key: action.key });
       const first = song.tempo.segments[0]!;
-      const { bpm, beatsPerBar } = action.opening;
+      const { bpm, ...meter } = action.opening;
+      // The same signature keeps its accents; a new one starts from its default accents.
+      const sameSignature = signatureText(first) === signatureText(meter);
       const notice =
-        first.bpm !== bpm || first.beatsPerBar !== beatsPerBar
+        first.bpm !== bpm || !sameSignature
           ? step({
               type: 'song/setTempo',
               songId: song.id,
-              // New beats per bar drop the old grouping and accents.
-              tempo: { ...song.tempo, segments: [first.beatsPerBar === beatsPerBar ? { ...first, bpm } : { startBeat: first.startBeat, bpm, beatsPerBar }, ...song.tempo.segments.slice(1)] },
+              tempo: { ...song.tempo, segments: [sameSignature ? { ...first, bpm } : { startBeat: first.startBeat, bpm, ...meter }, ...song.tempo.segments.slice(1)] },
             })
           : null;
       if (action.bars !== undefined && !hasAudio(song)) {
