@@ -1,0 +1,933 @@
+{
+  "kind": "health",
+  "finding_counts": {
+    "scripts/serviceWorkerPlugin.ts": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/audio/demoSong.ts": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/audio/engine.ts": {
+      "crap_high": {
+        "count": 1
+      },
+      "crap_moderate": {
+        "count": 3
+      }
+    },
+    "src/audio/plan.ts": {
+      "complexity_critical": {
+        "count": 1
+      },
+      "crap_critical": {
+        "count": 1
+      },
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/audio/voices.ts": {
+      "complexity_high": {
+        "count": 1
+      }
+    },
+    "src/domain/arrangement.ts": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "src/domain/drone.ts": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "src/domain/guides.ts": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "src/domain/metr.ts": {
+      "complexity_critical": {
+        "count": 1
+      },
+      "crap_critical": {
+        "count": 1
+      }
+    },
+    "src/domain/project.ts": {
+      "complexity_critical": {
+        "count": 2
+      },
+      "crap_critical": {
+        "count": 2
+      }
+    },
+    "src/domain/projection.ts": {
+      "complexity_moderate": {
+        "count": 1
+      },
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/domain/setProjection.ts": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "src/export/als.ts": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/export/markers.ts": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "src/i18n/text.ts": {
+      "crap_high": {
+        "count": 1
+      }
+    },
+    "src/offline/serviceWorker.ts": {
+      "crap_high": {
+        "count": 2
+      },
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/ui/App.tsx": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/ui/Dialog.tsx": {
+      "complexity_critical": {
+        "count": 1
+      },
+      "crap_critical": {
+        "count": 1
+      },
+      "crap_high": {
+        "count": 1
+      },
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/ui/StartScreen.tsx": {
+      "crap_high": {
+        "count": 1
+      },
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/ui/audioLibrary.ts": {
+      "crap_high": {
+        "count": 1
+      }
+    },
+    "src/ui/daw/AreaBar.tsx": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/ui/daw/ArrangementList.tsx": {
+      "complexity_critical": {
+        "count": 1
+      },
+      "crap_critical": {
+        "count": 1
+      },
+      "crap_high": {
+        "count": 3
+      },
+      "crap_moderate": {
+        "count": 4
+      }
+    },
+    "src/ui/daw/ArrangementRow.tsx": {
+      "complexity_critical": {
+        "count": 3
+      },
+      "crap_critical": {
+        "count": 3
+      },
+      "crap_moderate": {
+        "count": 2
+      }
+    },
+    "src/ui/daw/AudioExport.tsx": {
+      "crap_critical": {
+        "count": 1
+      },
+      "crap_moderate": {
+        "count": 3
+      }
+    },
+    "src/ui/daw/BrowserTree.tsx": {
+      "crap_critical": {
+        "count": 2
+      },
+      "crap_high": {
+        "count": 2
+      },
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/ui/daw/ControlBar.tsx": {
+      "complexity_critical": {
+        "count": 1
+      },
+      "crap_critical": {
+        "count": 1
+      },
+      "crap_moderate": {
+        "count": 4
+      }
+    },
+    "src/ui/daw/DawWindow.tsx": {
+      "complexity_critical": {
+        "count": 1
+      },
+      "complexity_high": {
+        "count": 1
+      },
+      "crap_critical": {
+        "count": 1
+      },
+      "crap_high": {
+        "count": 2
+      }
+    },
+    "src/ui/daw/GlobalRows.tsx": {
+      "crap_critical": {
+        "count": 1
+      },
+      "crap_high": {
+        "count": 1
+      },
+      "crap_moderate": {
+        "count": 3
+      }
+    },
+    "src/ui/daw/Lanes.tsx": {
+      "complexity_critical": {
+        "count": 1
+      },
+      "crap_critical": {
+        "count": 5
+      },
+      "crap_high": {
+        "count": 2
+      },
+      "crap_moderate": {
+        "count": 13
+      }
+    },
+    "src/ui/daw/Menu.tsx": {
+      "crap_high": {
+        "count": 1
+      },
+      "crap_moderate": {
+        "count": 2
+      }
+    },
+    "src/ui/daw/Ruler.tsx": {
+      "crap_high": {
+        "count": 2
+      }
+    },
+    "src/ui/daw/SongRow.tsx": {
+      "crap_critical": {
+        "count": 1
+      },
+      "crap_high": {
+        "count": 1
+      },
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/ui/daw/TempoPopover.tsx": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/ui/daw/TrackHeader.tsx": {
+      "crap_high": {
+        "count": 1
+      },
+      "crap_moderate": {
+        "count": 2
+      }
+    },
+    "src/ui/daw/TracksArea.tsx": {
+      "complexity_critical": {
+        "count": 1
+      },
+      "crap_critical": {
+        "count": 2
+      },
+      "crap_moderate": {
+        "count": 4
+      }
+    },
+    "src/ui/daw/commands.ts": {
+      "crap_critical": {
+        "count": 3
+      },
+      "crap_high": {
+        "count": 2
+      },
+      "crap_moderate": {
+        "count": 6
+      }
+    },
+    "src/ui/daw/menus.ts": {
+      "crap_high": {
+        "count": 2
+      },
+      "crap_moderate": {
+        "count": 2
+      }
+    },
+    "src/ui/daw/view.ts": {
+      "crap_critical": {
+        "count": 1
+      }
+    },
+    "src/ui/sampleManifest.ts": {
+      "crap_moderate": {
+        "count": 1
+      }
+    }
+  },
+  "identity_finding_counts": {
+    "scripts/serviceWorkerPlugin.ts\u0000generateBundle": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/audio/demoSong.ts\u0000renderDemoSong": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/audio/engine.ts\u0000play": {
+      "crap_high": {
+        "count": 1
+      }
+    },
+    "src/audio/engine.ts\u0000position": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/audio/engine.ts\u0000schedule": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/audio/engine.ts\u0000setCycle": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/audio/plan.ts\u0000buildPlan": {
+      "complexity_critical": {
+        "count": 1
+      },
+      "crap_critical": {
+        "count": 1
+      }
+    },
+    "src/audio/plan.ts\u0000kitOf": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/audio/voices.ts\u0000planVoices": {
+      "complexity_high": {
+        "count": 1
+      }
+    },
+    "src/domain/arrangement.ts\u0000repairAfterSplit": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "src/domain/drone.ts\u0000projectDroneRegions": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "src/domain/guides.ts\u0000guideSchedule": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "src/domain/metr.ts\u0000makeTreeRecursive": {
+      "complexity_critical": {
+        "count": 1
+      },
+      "crap_critical": {
+        "count": 1
+      }
+    },
+    "src/domain/project.ts\u0000reduceSet": {
+      "complexity_critical": {
+        "count": 1
+      },
+      "crap_critical": {
+        "count": 1
+      }
+    },
+    "src/domain/project.ts\u0000reduceSong": {
+      "complexity_critical": {
+        "count": 1
+      },
+      "crap_critical": {
+        "count": 1
+      }
+    },
+    "src/domain/projection.ts\u0000joinShortBars": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/domain/projection.ts\u0000projectArrangement": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "src/domain/setProjection.ts\u0000projectSet": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "src/export/als.ts\u0000scaledMeter": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/export/markers.ts\u0000exportMarkers": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "src/i18n/text.ts\u0000noticeText": {
+      "crap_high": {
+        "count": 1
+      }
+    },
+    "src/offline/serviceWorker.ts\u0000<arrow>": {
+      "crap_high": {
+        "count": 1
+      }
+    },
+    "src/offline/serviceWorker.ts\u0000sampleResponse": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/offline/serviceWorker.ts\u0000self.addEventListener(\"fetch\")": {
+      "crap_high": {
+        "count": 1
+      }
+    },
+    "src/ui/App.tsx\u0000onDrop": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/ui/Dialog.tsx\u0000<arrow>": {
+      "complexity_critical": {
+        "count": 1
+      },
+      "crap_critical": {
+        "count": 1
+      },
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/ui/Dialog.tsx\u0000Sheet": {
+      "crap_high": {
+        "count": 1
+      }
+    },
+    "src/ui/StartScreen.tsx\u0000StartScreen": {
+      "crap_high": {
+        "count": 1
+      }
+    },
+    "src/ui/StartScreen.tsx\u0000rename": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/ui/audioLibrary.ts\u0000ensureAudio": {
+      "crap_high": {
+        "count": 1
+      }
+    },
+    "src/ui/daw/AreaBar.tsx\u0000AreaBar": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/ui/daw/ArrangementList.tsx\u0000<arrow>": {
+      "complexity_critical": {
+        "count": 1
+      },
+      "crap_critical": {
+        "count": 1
+      }
+    },
+    "src/ui/daw/ArrangementList.tsx\u0000canDropAt": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/ui/daw/ArrangementList.tsx\u0000nameOf": {
+      "crap_high": {
+        "count": 1
+      }
+    },
+    "src/ui/daw/ArrangementList.tsx\u0000onDrop": {
+      "crap_high": {
+        "count": 1
+      }
+    },
+    "src/ui/daw/ArrangementList.tsx\u0000onKeyDown": {
+      "crap_high": {
+        "count": 1
+      }
+    },
+    "src/ui/daw/ArrangementList.tsx\u0000parse": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/ui/daw/ArrangementList.tsx\u0000selectionNode": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/ui/daw/ArrangementList.tsx\u0000setSelectedItems": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/ui/daw/ArrangementRow.tsx\u0000<arrow>": {
+      "complexity_critical": {
+        "count": 1
+      },
+      "crap_critical": {
+        "count": 1
+      }
+    },
+    "src/ui/daw/ArrangementRow.tsx\u0000ArrangementRow": {
+      "complexity_critical": {
+        "count": 1
+      },
+      "crap_critical": {
+        "count": 1
+      }
+    },
+    "src/ui/daw/ArrangementRow.tsx\u0000dropTarget": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/ui/daw/ArrangementRow.tsx\u0000emptyMenu": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/ui/daw/ArrangementRow.tsx\u0000onPointerUp": {
+      "complexity_critical": {
+        "count": 1
+      },
+      "crap_critical": {
+        "count": 1
+      }
+    },
+    "src/ui/daw/AudioExport.tsx\u0000bounce": {
+      "crap_critical": {
+        "count": 1
+      }
+    },
+    "src/ui/daw/AudioExport.tsx\u0000exportTracks": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/ui/daw/AudioExport.tsx\u0000picked": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/ui/daw/AudioExport.tsx\u0000update": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/ui/daw/BrowserTree.tsx\u0000<arrow>": {
+      "crap_critical": {
+        "count": 1
+      }
+    },
+    "src/ui/daw/BrowserTree.tsx\u0000buildIndex": {
+      "crap_high": {
+        "count": 1
+      }
+    },
+    "src/ui/daw/BrowserTree.tsx\u0000dragObject": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/ui/daw/BrowserTree.tsx\u0000use": {
+      "crap_critical": {
+        "count": 1
+      }
+    },
+    "src/ui/daw/BrowserTree.tsx\u0000visit": {
+      "crap_high": {
+        "count": 1
+      }
+    },
+    "src/ui/daw/ControlBar.tsx\u0000<arrow>": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/ui/daw/ControlBar.tsx\u0000ControlBar": {
+      "complexity_critical": {
+        "count": 1
+      },
+      "crap_critical": {
+        "count": 1
+      }
+    },
+    "src/ui/daw/ControlBar.tsx\u0000LcdTempo": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/ui/daw/ControlBar.tsx\u0000MetronomePopover": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/ui/daw/ControlBar.tsx\u0000audition": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/ui/daw/DawWindow.tsx\u0000DawWindow": {
+      "complexity_high": {
+        "count": 1
+      },
+      "crap_high": {
+        "count": 1
+      }
+    },
+    "src/ui/daw/DawWindow.tsx\u0000exists": {
+      "crap_high": {
+        "count": 1
+      }
+    },
+    "src/ui/daw/DawWindow.tsx\u0000onKey": {
+      "complexity_critical": {
+        "count": 1
+      },
+      "crap_critical": {
+        "count": 1
+      }
+    },
+    "src/ui/daw/GlobalRows.tsx\u0000<arrow>": {
+      "crap_moderate": {
+        "count": 3
+      }
+    },
+    "src/ui/daw/GlobalRows.tsx\u0000commitDrag": {
+      "crap_critical": {
+        "count": 1
+      }
+    },
+    "src/ui/daw/GlobalRows.tsx\u0000tempoPoints": {
+      "crap_high": {
+        "count": 1
+      }
+    },
+    "src/ui/daw/Lanes.tsx\u0000<arrow>": {
+      "complexity_critical": {
+        "count": 1
+      },
+      "crap_critical": {
+        "count": 5
+      },
+      "crap_high": {
+        "count": 1
+      },
+      "crap_moderate": {
+        "count": 5
+      }
+    },
+    "src/ui/daw/Lanes.tsx\u0000DroneLane": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/ui/daw/Lanes.tsx\u0000TrackLane": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/ui/daw/Lanes.tsx\u0000commitResize": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/ui/daw/Lanes.tsx\u0000dropAt": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/ui/daw/Lanes.tsx\u0000lift": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/ui/daw/Lanes.tsx\u0000regionAt": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/ui/daw/Lanes.tsx\u0000regionKey": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/ui/daw/Lanes.tsx\u0000regionMenu": {
+      "crap_high": {
+        "count": 1
+      }
+    },
+    "src/ui/daw/Lanes.tsx\u0000songSpanAt": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/ui/daw/Menu.tsx\u0000<arrow>": {
+      "crap_high": {
+        "count": 1
+      }
+    },
+    "src/ui/daw/Menu.tsx\u0000MenuTrigger": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/ui/daw/Menu.tsx\u0000SubmenuItem": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/ui/daw/Ruler.tsx\u0000<arrow>": {
+      "crap_high": {
+        "count": 1
+      }
+    },
+    "src/ui/daw/Ruler.tsx\u0000Ruler": {
+      "crap_high": {
+        "count": 1
+      }
+    },
+    "src/ui/daw/SongRow.tsx\u0000<arrow>": {
+      "crap_critical": {
+        "count": 1
+      },
+      "crap_high": {
+        "count": 1
+      }
+    },
+    "src/ui/daw/SongRow.tsx\u0000SongRow": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/ui/daw/TempoPopover.tsx\u0000commitBpm": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/ui/daw/TrackHeader.tsx\u0000<arrow>": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/ui/daw/TrackHeader.tsx\u0000TrackHeader": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/ui/daw/TrackHeader.tsx\u0000TrackSetting": {
+      "crap_high": {
+        "count": 1
+      }
+    },
+    "src/ui/daw/TracksArea.tsx\u0000<arrow>": {
+      "crap_critical": {
+        "count": 1
+      },
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/ui/daw/TracksArea.tsx\u0000TracksArea": {
+      "complexity_critical": {
+        "count": 1
+      },
+      "crap_critical": {
+        "count": 1
+      }
+    },
+    "src/ui/daw/TracksArea.tsx\u0000onWheel": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/ui/daw/TracksArea.tsx\u0000reorderTarget": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/ui/daw/TracksArea.tsx\u0000up": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/ui/daw/commands.ts\u0000currentSongId": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/ui/daw/commands.ts\u0000cycleSelected": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/ui/daw/commands.ts\u0000deleteSelected": {
+      "crap_high": {
+        "count": 1
+      }
+    },
+    "src/ui/daw/commands.ts\u0000editGap": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/ui/daw/commands.ts\u0000editSection": {
+      "crap_critical": {
+        "count": 1
+      }
+    },
+    "src/ui/daw/commands.ts\u0000editSignatureAt": {
+      "crap_critical": {
+        "count": 1
+      }
+    },
+    "src/ui/daw/commands.ts\u0000editSong": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/ui/daw/commands.ts\u0000tempoActionAt": {
+      "crap_high": {
+        "count": 1
+      }
+    },
+    "src/ui/daw/commands.ts\u0000validate": {
+      "crap_critical": {
+        "count": 1
+      },
+      "crap_moderate": {
+        "count": 2
+      }
+    },
+    "src/ui/daw/menus.ts\u0000itemMenu": {
+      "crap_high": {
+        "count": 1
+      }
+    },
+    "src/ui/daw/menus.ts\u0000songMenu": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/ui/daw/menus.ts\u0000timelineMenu": {
+      "crap_high": {
+        "count": 1
+      }
+    },
+    "src/ui/daw/menus.ts\u0000trackMenu": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/ui/daw/view.ts\u0000viewReducer": {
+      "crap_critical": {
+        "count": 1
+      }
+    },
+    "src/ui/sampleManifest.ts\u0000cueLabel": {
+      "crap_moderate": {
+        "count": 1
+      }
+    }
+  },
+  "runtime_coverage_findings": [],
+  "target_keys": [
+    "src/ui/daw/commands.ts:high impact",
+    "src/audio/plan.ts:high impact",
+    "src/domain/guides.ts:high impact",
+    "src/ui/daw/DawWindow.tsx:churn+complexity",
+    "src/ui/daw/menus.ts:high impact",
+    "src/storage/db.ts:high impact",
+    "src/domain/project.ts:complexity",
+    "src/ui/daw/ControlBar.tsx:untested risk",
+    "src/ui/daw/SongRow.tsx:untested risk",
+    "src/domain/meter.ts:high impact",
+    "src/ui/daw/AudioExport.tsx:untested risk",
+    "src/ui/daw/BrowserTree.tsx:untested risk",
+    "src/i18n/text.ts:high impact",
+    "src/ui/Dialog.tsx:complexity",
+    "src/ui/daw/GlobalRows.tsx:untested risk",
+    "src/ui/daw/TracksArea.tsx:untested risk",
+    "src/ui/daw/ArrangementList.tsx:untested risk",
+    "src/audio/engine.ts:untested risk",
+    "src/domain/song.ts:high impact",
+    "src/ui/daw/Lanes.tsx:untested risk",
+    "src/ui/daw/ArrangementRow.tsx:untested risk",
+    "src/domain/setProjection.ts:high impact",
+    "src/ui/daw/Menu.tsx:high impact",
+    "src/domain/drone.ts:high impact",
+    "src/ui/daw/icons.tsx:high impact",
+    "src/domain/tempo.ts:high impact",
+    "src/ui/daw/Ruler.tsx:untested risk",
+    "src/offline/serviceWorker.ts:untested risk"
+  ],
+  "file_lines_categories": true
+}

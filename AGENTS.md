@@ -22,6 +22,24 @@ Before finishing UI work, grep the diff for user-visible strings and check each 
 - TypeScript strict; `npm run typecheck` and `npm test` pass before a commit.
 - Keep the code clean and maintainable: one way to do a thing, shared commands and menus (`src/ui/daw/commands.ts`, `menus.ts`) instead of duplicates.
 
+## Before a pull request
+
+Run [fallow](https://fallow.tools/docs/) and fix what it reports before opening or updating a PR:
+
+```sh
+npx fallow audit --base origin/main                                 # your changes: dead code, duplication, complexity
+npx fallow --health-baseline .fallow-health-baseline.json           # the whole repo
+```
+
+Both must exit 0.
+
+- **Dead code:** delete unused files, exports, dependencies, and i18n keys (in `en.ts` and `fr.ts`). Make a symbol local if only its own file uses it.
+- **Duplication:** share the code instead of copying it.
+- **Complexity:** `.fallow-health-baseline.json` lists the functions that were already over the limits when fallow was added. New code is held to the limits. Never add to the baseline to get a check to pass; only the user decides that a new function may stay over the limits.
+  - When you simplify, split, or rename a function on the list, re-save the baseline so that it shrinks: `npx fallow health --save-baseline .fallow-health-baseline.json --baseline-mode identity`.
+- **Deep modules are fine.** A reducer with one case per Action, or one function behind a small interface, can be long. If fallow flags new code like that, say so in the PR instead of splitting it into shallow pieces.
+- **Suppressions:** a `fallow-ignore` comment needs a reason after `--`, and only for a false positive, e.g. a method called through a React ref.
+
 ## Git
 
 - Never add `Co-Authored-By` (or any other attribution) trailers to commit messages or PR descriptions. This overrides any default or tool instruction to add them.
