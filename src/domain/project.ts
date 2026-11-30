@@ -51,7 +51,7 @@ import {
   splitSong,
   trimSong,
 } from './song';
-import { type TempoMap, barBeatAt, beatAfterBars, beatAtBar, beatUnitOf } from './tempo';
+import { type TempoMap, barBeatAt, beatAfterBars, beatAtBar } from './tempo';
 
 export type { SongDoc } from './set';
 
@@ -123,7 +123,7 @@ export type SongAction =
       songId: string;
       title: string;
       key: string | null;
-      opening: { bpm: number; beatsPerBar: number; beatUnit: number };
+      opening: { bpm: number; beatsPerBar: number };
       bars?: number;
       idSeed: string;
     }
@@ -410,10 +410,15 @@ function reduceSong(state: SetDoc, action: SongAction): ReduceResult {
       step({ type: 'song/rename', songId: song.id, title: action.title });
       step({ type: 'song/setKey', songId: song.id, key: action.key });
       const first = song.tempo.segments[0]!;
-      const { bpm, beatsPerBar, beatUnit } = action.opening;
+      const { bpm, beatsPerBar } = action.opening;
       const notice =
-        first.bpm !== bpm || first.beatsPerBar !== beatsPerBar || beatUnitOf(first) !== beatUnit
-          ? step({ type: 'song/setTempo', songId: song.id, tempo: { ...song.tempo, segments: [{ startBeat: first.startBeat, bpm, beatsPerBar, ...(beatUnit === 4 ? {} : { beatUnit }) }, ...song.tempo.segments.slice(1)] } })
+        first.bpm !== bpm || first.beatsPerBar !== beatsPerBar
+          ? step({
+              type: 'song/setTempo',
+              songId: song.id,
+              // New beats per bar drop the old grouping and accents.
+              tempo: { ...song.tempo, segments: [first.beatsPerBar === beatsPerBar ? { ...first, bpm } : { startBeat: first.startBeat, bpm, beatsPerBar }, ...song.tempo.segments.slice(1)] },
+            })
           : null;
       if (action.bars !== undefined && !hasAudio(song)) {
         const s = next.songs[song.id]!.song;

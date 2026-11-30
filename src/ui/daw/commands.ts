@@ -4,7 +4,7 @@
  * Positions are output beats on the Set timeline unless named otherwise.
  */
 import type { CountInBars } from '../../domain/arrangement';
-import { MAX_GROUPED_BEATS, accentsOf, accentsText, defaultAccents, groupingOf, groupingText, meterFields, parseAccents, parseGrouping } from '../../domain/meter';
+import { accentsOf, accentsText, defaultAccents, meterFields, meterShorthand, parseAccents, parseMeter } from '../../domain/meter';
 import { SONG_KEYS } from '../../domain/keys';
 import type { Action } from '../../domain/project';
 import { addTap, tapBpm } from '../../domain/tapTempo';
@@ -15,7 +15,6 @@ import { type SectionType, SECTION_TYPES, defaultSectionName, sectionTypeLabel }
 import { MAX_SONG_BEATS, getSection, hasAudio, sectionRange } from '../../domain/song';
 import { itemSpan, songAt, songSpan, sourceAt, sourceNear } from '../../domain/setProjection';
 import {
-  BEAT_UNITS,
   MAX_BPM,
   MIN_BPM,
   barBeatAt,
@@ -24,7 +23,6 @@ import {
   beatAfterBars,
   beatAtBar,
   beatToSec,
-  beatUnitOf,
   nearestBarLine,
   removeTempoChange,
   secToBeat,
@@ -41,8 +39,6 @@ import type { Workspace } from './workspace';
 let taps: number[] = [];
 let tapRun = '';
 
-const NOTE_VALUES: Record<number, string> = { 2: 'Half note', 4: 'Quarter note', 8: 'Eighth note', 16: 'Sixteenth note' };
-
 /** m:ss */
 export function formatDuration(sec: number): string {
   if (!Number.isFinite(sec) || sec < 0) return '–';
@@ -55,7 +51,6 @@ interface SongSheetValues {
   bars: number;
   bpm: number;
   beatsPerBar: number;
-  beatUnit: number;
   key: string | null;
   /** Length of the Song's recording; null for a Song without one, whose length is set in bars. */
   recordingSec: number | null;
@@ -82,7 +77,6 @@ function songSheet(title: string, submitLabel: string, init: SongSheetValues): P
       { key: 'bpm', label: 'Tempo (bpm):', kind: 'number', value: init.bpm, min: MIN_BPM, max: MAX_BPM, step: 1 },
       { key: 'beats', label: 'Beats per bar:', kind: 'number', value: init.beatsPerBar, min: 1, max: 16, step: 1 },
       duration,
-      { key: 'unit', label: 'Beat:', kind: 'select', value: String(init.beatUnit), options: BEAT_UNITS.map((u) => ({ value: String(u), label: `${NOTE_VALUES[u]} (/${u})` })) },
       { key: 'key', label: 'Key:', kind: 'select', value: init.key ?? '', options: [{ value: '', label: 'Not Set' }, ...SONG_KEYS.map((k) => ({ value: k, label: k }))] },
     ],
     validate: (x) => {
@@ -102,7 +96,7 @@ function songFields(v: Record<string, string>) {
     title: v['title']!.trim(),
     bars: Number(v['bars'] ?? 0),
     key: v['key'] || null,
-    opening: { bpm: Number(v['bpm']), beatsPerBar: Number(v['beats']), beatUnit: Number(v['unit']) },
+    opening: { bpm: Number(v['bpm']), beatsPerBar: Number(v['beats']) },
   };
 }
 
@@ -274,7 +268,6 @@ export function commands(ws: Workspace) {
           bars: Math.round((s.endBeat - s.startBeat) / last.beatsPerBar),
           bpm: first.bpm,
           beatsPerBar: first.beatsPerBar,
-          beatUnit: beatUnitOf(first),
           key: s.key,
           recordingSec: hasAudio(s) ? beatToSec(s.tempo, s.endBeat) - beatToSec(s.tempo, s.startBeat) : null,
         }),
@@ -348,7 +341,7 @@ export function commands(ws: Workspace) {
       const target = sourceBarAt(beatAtBar(sp.tempo, Number(v['bar'])));
       if (!target) return;
       const seg = segmentAt(target.tempo, target.bar);
-      dispatch({ type: 'song/setTempo', songId: target.songId, tempo: setTempoChange(target.tempo, target.bar, Number(v['bpm']), seg.beatsPerBar, beatUnitOf(seg)) });
+      dispatch({ type: 'song/setTempo', songId: target.songId, tempo: setTempoChange(target.tempo, target.bar, Number(v['bpm']), seg.beatsPerBar, seg) });
     },
     /** The Song tempo change heard at `outBeat`, when it is not the Song's opening tempo. */
     tempoChangeAt: (outBeat: number) => {
@@ -361,59 +354,35 @@ export function commands(ws: Workspace) {
       const change = cmd.tempoChangeAt(outBeat);
       if (change) dispatch({ type: 'song/setTempo', songId: change.songId, tempo: removeTempoChange(change.tempo, change.startBeat) });
     },
-    /** Time Signature: beats, beat unit, grouping (metr shorthand), and the click's accent on each beat. */
+    /**
+     * Time Signature at the bar holding `outBeat`: the beats in metr shorthand
+     * (`7`, `2+2+3`, `3:2+2`) and the click's accent on each pulse.
+     */
     editSignatureAt: async (outBeat: number) => {
-      const bar = barStartAtOrBefore(sp.tempo, outBeat);
       const empty = set.order.length === 0;
-      const target = empty ? null : sourceBarAt(bar);
-      // The source meter (with its grouping and accents), or the Set's own in an empty Set.
-      const meter = empty ? { ...set.tempo, startBeat: 0 } : target ? segmentAt(target.tempo, target.bar) : segmentAt(sp.tempo, bar);
-      const groupsOf = (x: Record<string, string>) => {
-        const parsed = parseGrouping(x['grouping'] ?? '');
-        return 'groups' in parsed ? parsed.groups : [Number(x['beats'])];
-      };
+      const target = empty ? null : sourceBarAt(barStartAtOrBefore(sp.tempo, outBeat));
+      if (!empty && !target) return;
+      // The source meter, or the Set's own in an empty Set.
+      const meter = target ? segmentAt(target.tempo, target.bar) : set.tempo;
       const v = await prompt({
         title: 'Time Signature',
         fields: [
-          { key: 'bar', label: 'At bar:', kind: 'number', value: displayBar(bar), step: 1 },
-          { key: 'beats', label: 'Beats per bar:', kind: 'number', value: meter.beatsPerBar, min: 1, max: MAX_GROUPED_BEATS, step: 1 },
-          { key: 'unit', label: 'Beat:', kind: 'select', value: String(beatUnitOf(meter)), options: BEAT_UNITS.map((u) => ({ value: String(u), label: `${NOTE_VALUES[u]} (/${u})` })) },
-          { key: 'grouping', label: 'Grouping:', kind: 'text', value: groupingText(groupingOf(meter)) },
-          { key: 'accents', label: 'Accents:', kind: 'accents', value: accentsText(accentsOf(meter)), groups: groupsOf },
+          { key: 'meter', label: 'Beats per bar:', kind: 'text', value: meterShorthand(meter) },
+          { key: 'accents', label: 'Accents:', kind: 'accents', value: accentsText(accentsOf(meter)), groupStarts: (x) => parseMeter(x['meter'] ?? '')?.groupStarts ?? [] },
         ],
         submitLabel: 'Set',
-        // A new grouping sets the beats; new beats reset the grouping. Either way the accents start from the default.
+        // New beats start the accents from their default.
         update: (next, prev) => {
-          if (next['grouping'] !== prev['grouping']) {
-            const parsed = parseGrouping(next['grouping'] ?? '');
-            if (!('groups' in parsed)) return next;
-            const beats = parsed.groups.reduce((a, b) => a + b, 0);
-            return { ...next, beats: String(beats), accents: accentsText(defaultAccents(beats, parsed.groups)) };
-          }
-          if (next['beats'] !== prev['beats']) {
-            const n = Number(next['beats']);
-            if (!Number.isInteger(n) || n < 1 || n > MAX_GROUPED_BEATS) return next;
-            return { ...next, grouping: String(n), accents: accentsText(defaultAccents(n)) };
-          }
-          return next;
+          const parsed = next['meter'] !== prev['meter'] ? parseMeter(next['meter'] ?? '') : null;
+          return parsed ? { ...next, accents: accentsText(defaultAccents(parsed)) } : next;
         },
-        validate: (x) => {
-          const n = Number(x['beats']);
-          if (!Number.isInteger(n) || n < 1 || n > MAX_GROUPED_BEATS) return `Enter 1 to ${MAX_GROUPED_BEATS} beats per bar.`;
-          const parsed = parseGrouping(x['grouping'] ?? '');
-          if ('error' in parsed) return parsed.error;
-          return parsed.groups.reduce((a, b) => a + b, 0) === n ? null : `The grouping adds up to ${parsed.groups.reduce((a, b) => a + b, 0)} beats, not ${n}.`;
-        },
+        validate: (x) => (parseMeter(x['meter'] ?? '') ? null : 'Invalid Beats per bar'),
       });
-      if (!v) return;
-      const beats = Number(v['beats']);
-      const unit = Number(v['unit']);
-      const fields = meterFields(beats, groupsOf(v), parseAccents(v['accents'] ?? ''));
-      if (empty) return dispatch({ type: 'set/setTempo', tempo: { bpm: set.tempo.bpm, beatsPerBar: beats, beatUnit: unit, ...fields } });
-      const at = sourceBarAt(beatAtBar(sp.tempo, Number(v['bar'])));
-      if (!at) return;
-      const src = segmentAt(at.tempo, at.bar);
-      dispatch({ type: 'song/setTempo', songId: at.songId, tempo: setTempoChange(at.tempo, at.bar, src.bpm, beats, unit, fields) });
+      const fields = v && meterFields(v['meter'] ?? '', parseAccents(v['accents'] ?? ''));
+      if (!fields) return;
+      if (!target) return dispatch({ type: 'set/setTempo', tempo: { bpm: set.tempo.bpm, ...fields } });
+      const src = segmentAt(target.tempo, target.bar);
+      dispatch({ type: 'song/setTempo', songId: target.songId, tempo: setTempoChange(target.tempo, target.bar, src.bpm, fields.beatsPerBar, fields) });
     },
     /** Takes back a meter change: the bar keeps the previous meter (and the change goes when its tempo matches too). */
     removeSignatureAt: (outBeat: number) => {
@@ -425,7 +394,7 @@ export function commands(ws: Workspace) {
       const tempo =
         seg.bpm === prev.bpm
           ? removeTempoChange(change.tempo, change.startBeat)
-          : setTempoChange(change.tempo, change.startBeat, seg.bpm, prev.beatsPerBar, beatUnitOf(prev));
+          : setTempoChange(change.tempo, change.startBeat, seg.bpm, prev.beatsPerBar, prev);
       dispatch({ type: 'song/setTempo', songId: change.songId, tempo });
     },
     /** Sets the tempo heard at `outBeat`: that tempo segment of the Song there, or the Set tempo in an empty Set. */

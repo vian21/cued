@@ -5,32 +5,21 @@
  * downbeat of bar 1. Every segment starts on a bar line, so the bar grid is just
  * `segment.startBeat + k * segment.beatsPerBar`.
  */
-import type { Accent, MeterFields } from './meter';
+import type { MeterFields } from './meter';
 
 
-export interface TempoSegment {
+/** A tempo and meter from a bar line on; the meter's grouping and accents are in meter.ts. */
+export interface TempoSegment extends MeterFields {
   /** Beat where this segment starts. Always a bar line. The first segment starts at 0. */
   startBeat: number;
-  /** Beats per minute, counted in the segment's beat unit. */
   bpm: number;
-  beatsPerBar: number;
-  /** Note value of one beat: 4 = quarter (default), 8 = eighth, 16 = sixteenth. */
-  beatUnit?: number;
-  /** How the bar's beats are grouped, e.g. [2, 2, 3] for 7/8; one group when not set (see meter.ts). */
-  grouping?: readonly number[];
-  /** The click's accent for each beat of the bar; the grouping's default when not set. */
-  accents?: readonly Accent[];
 }
 
-export const BEAT_UNITS = [2, 4, 8, 16] as const;
 export const MIN_BPM = 30;
 export const MAX_BPM = 300;
 
-/** The note value of one beat (4 when not set). */
-export const beatUnitOf = (seg: TempoSegment): number => seg.beatUnit ?? 4;
-
-/** A meter as text, e.g. "6/8". */
-export const meterText = (seg: TempoSegment): string => `${seg.beatsPerBar}/${beatUnitOf(seg)}`;
+/** A meter as text, e.g. "7/4". Every beat is a quarter note. */
+export const meterText = (seg: Pick<TempoSegment, 'beatsPerBar'>): string => `${seg.beatsPerBar}/4`;
 
 export interface TempoMap {
   /** Audio time (seconds) of beat 0. */
@@ -162,11 +151,11 @@ export function setTempoChange(
   atBeat: number,
   bpm: number,
   beatsPerBar: number,
-  beatUnit = 4,
   meter: Pick<MeterFields, 'grouping' | 'accents'> = {},
 ): TempoMap {
   const others = map.segments.filter((s) => s.startBeat !== atBeat);
-  const change: TempoSegment = { ...(beatUnit === 4 ? { startBeat: atBeat, bpm, beatsPerBar } : { startBeat: atBeat, bpm, beatsPerBar, beatUnit }), ...meter };
+  const { grouping, accents } = meter;
+  const change: TempoSegment = { startBeat: atBeat, bpm, beatsPerBar, ...(grouping ? { grouping } : {}), ...(accents ? { accents } : {}) };
   const segments = [...others, change].sort((a, b) => a.startBeat - b.startBeat);
   return { ...map, segments };
 }

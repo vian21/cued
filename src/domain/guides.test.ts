@@ -56,9 +56,9 @@ describe('meter accents', () => {
   const clicks = (events: GuideEvent[], to = 8) => events.flatMap((e) => (e.lane === 'metronome' && e.outBeat < to ? [[e.outBeat, e.accent ? 'x' : '.']] : []));
 
   it('clicks an empty Set in 7/8 as 2+2+3', () => {
-    const set = { ...createSet('s', 'Set', idFactory('t')), tempo: { bpm: 120, beatsPerBar: 7, beatUnit: 8, grouping: [2, 2, 3] } };
+    const set = { ...createSet('s', 'Set', idFactory('t')), tempo: { bpm: 120, beatsPerBar: 7, grouping: '2+2+3' } };
     const sp = projectSet(set);
-    expect(sp.tempo.segments[0]).toMatchObject({ beatsPerBar: 7, grouping: [2, 2, 3] });
+    expect(sp.tempo.segments[0]).toMatchObject({ beatsPerBar: 7, grouping: '2+2+3' });
     expect(clicks(setGuideSchedule(set, sp, 14), 7).map(([, a]) => a).join('')).toBe('x.x.x..');
   });
 
@@ -76,12 +76,25 @@ describe('meter accents', () => {
   });
 
   it('keeps the grouping of a bar that a pickup splits and the projection joins back', () => {
-    const tempo = { originSec: 0, segments: [{ startBeat: 0, bpm: 120, beatsPerBar: 7, beatUnit: 8, grouping: [2, 2, 3] }] };
+    const tempo = { originSec: 0, segments: [{ startBeat: 0, bpm: 120, beatsPerBar: 7, grouping: '2+2+3' }] };
     // A Verse that starts on beat 4 of bar 2 (a four-beat pickup into bar 3).
     let s = createSong({ id: 'song', title: 'Pickup', durationSec: 14, tempo, firstSectionId: 's0' });
     s = addCut(s, 10, 's1')!.song;
     s = setSectionType(s, 's1', 'verse');
     const p = projectArrangement(s, insertItem(emptyArrangement(), newItem('i0', 's1')));
-    expect(p.tempo.segments.map((g) => [g.beatsPerBar, g.grouping])).toEqual([[7, [2, 2, 3]]]);
+    expect(p.tempo.segments.map((g) => [g.beatsPerBar, g.grouping])).toEqual([[7, '2+2+3']]);
+  });
+
+  it('clicks every pulse of a tuplet, through a pickup that splits it', () => {
+    // 3:2+2 is a bar of 4 beats: a triplet over beats 1-2, then beats 3 and 4.
+    const tempo = { originSec: 0, segments: [{ startBeat: 0, bpm: 120, beatsPerBar: 4, grouping: '3:2+2' }] };
+    // A Verse that starts on beat 2 of bar 2, inside the triplet (a three-beat pickup).
+    let s = createSong({ id: 'song', title: 'Tuplet', durationSec: 8, tempo, firstSectionId: 's0' });
+    s = addCut(s, 5, 's1')!.song;
+    s = setSectionType(s, 's1', 'verse');
+    const p = projectArrangement(s, insertItem(emptyArrangement(), newItem('i0', 's1')));
+    expect(p.tempo.segments).toEqual([{ startBeat: 0, bpm: 120, beatsPerBar: 4, grouping: '3:2+2' }]);
+    const bar = clicks(guideSchedule(s, p), 4).map(([b, a]) => [Math.round(Number(b) * 1000) / 1000, a]);
+    expect(bar).toEqual([[0, 'x'], [0.667, '.'], [1.333, '.'], [2, 'x'], [3, '.']]);
   });
 });

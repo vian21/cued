@@ -12,8 +12,7 @@ import { useProject } from '../store';
 import { capturePointer } from './pointer';
 import { commands } from './commands';
 import { Icon } from './icons';
-import { Menu, useContextMenu } from './Menu';
-import { keyEntries } from './menus';
+import { useContextMenu } from './Menu';
 import { Popover, Segmented } from './Popover';
 import { TempoPopover } from './TempoPopover';
 import { COUNT_IN_LENGTHS, mixOf } from './view';
@@ -23,10 +22,8 @@ export function ControlBar({ onClose }: { onClose: () => void }) {
   const ws = useWorkspace();
   const { history, saveStatus } = useProject();
   const { set, projection, transport, view, setView, dispatch, currentSong, playheadBeat } = ws;
-  const [keyMenu, setKeyMenu] = useState<DOMRect | null>(null);
   const [tempoOpen, setTempoOpen] = useState<DOMRect | null>(null);
   const [popover, setPopover] = useState<{ kind: 'count-in' | 'metronome'; anchor: DOMRect } | null>(null);
-  const keyRef = useRef<HTMLButtonElement>(null);
   const countInRef = useRef<HTMLDivElement>(null);
   const clickRef = useRef<HTMLDivElement>(null);
 
@@ -90,12 +87,14 @@ export function ControlBar({ onClose }: { onClose: () => void }) {
             <span className="lcd-label">time</span>
           </div>
           <LcdTempo bpm={seg.bpm} onOpenGrid={song && hasAudio(song) ? (r) => setTempoOpen(r) : undefined} />
-          <button ref={keyRef} className="lcd-cell" title="Time signature and key" onClick={() => setKeyMenu(keyRef.current!.getBoundingClientRect())}>
-            <span className="lcd-mid">
-              {meterText(seg)} <span style={{ color: key ? undefined : 'var(--lcd-dim)' }}>{key ?? '—'}</span>
-            </span>
-            <span className="lcd-label">sig · key</span>
+          <button className="lcd-cell" title="Time Signature" onClick={() => void cmd.editSignatureAt(playheadBeat)}>
+            <span className="lcd-mid">{meterText(seg)}</span>
+            <span className="lcd-label">sig</span>
           </button>
+          <div className="lcd-cell">
+            <span className="lcd-mid" style={{ color: key ? undefined : 'var(--lcd-dim)' }}>{key ?? '—'}</span>
+            <span className="lcd-label">key</span>
+          </div>
         </div>
 
         {/* Taps on press, like a hardware switch; Enter and Space (a click with no pointer, detail 0) tap too. */}
@@ -136,19 +135,6 @@ export function ControlBar({ onClose }: { onClose: () => void }) {
         </button>
       </div>
 
-      {keyMenu && (
-        <Menu
-          x={keyMenu.left}
-          y={keyMenu.bottom + 4}
-          onClose={() => setKeyMenu(null)}
-          entries={[
-            { kind: 'heading', label: song?.title ?? set.title },
-            { label: `Time Signature ${meterText(seg)}…`, onSelect: () => void cmd.editSignatureAt(playheadBeat) },
-            { kind: 'separator' },
-            { kind: 'submenu', label: `Key: ${key ?? 'Not Set'}`, entries: keyEntries(key, (k) => (song ? cmd.setKey(song.id, k) : cmd.setSetKey(k))) },
-          ]}
-        />
-      )}
       {tempoOpen && song && <TempoPopover songId={song.id} anchor={tempoOpen} onClose={() => setTempoOpen(null)} />}
       {popover?.kind === 'count-in' && <CountInPopover anchor={popover.anchor} onClose={() => setPopover(null)} />}
       {popover?.kind === 'metronome' && <MetronomePopover anchor={popover.anchor} onClose={() => setPopover(null)} />}

@@ -7,7 +7,7 @@
  * Arrangement. Tracks belong to the Set: a Click Track has a click kit, a Guide
  * Track a language, and every Track has its own name.
  */
-import { type Accent, meterFields } from './meter';
+import { MAX_BEATS, type MeterFields, meterFields } from './meter';
 import type { Arrangement, ArrangementItem } from './arrangement';
 import type { Song } from './song';
 import { MAX_BPM, MIN_BPM, type TempoMap, constantTempo } from './tempo';
@@ -58,13 +58,8 @@ export function clickKitFor(track: Extract<Track, { kind: 'metronome' }>, songId
 }
 
 /** The Set's own tempo and meter: the grid of an empty Set, and the start of every new Song without a recording. */
-export interface SetTempo {
+export interface SetTempo extends Pick<MeterFields, 'beatsPerBar' | 'grouping' | 'accents'> {
   bpm: number;
-  beatsPerBar: number;
-  beatUnit: number;
-  /** Beat grouping and click accents of the meter (see meter.ts); plain meters have neither. */
-  grouping?: readonly number[];
-  accents?: readonly Accent[];
 }
 
 export interface SetDoc {
@@ -79,7 +74,7 @@ export interface SetDoc {
 }
 
 export const NO_GAP: Gap = { unit: 'bars', value: 0 };
-export const DEFAULT_SET_TEMPO: SetTempo = { bpm: 120, beatsPerBar: 4, beatUnit: 4 };
+export const DEFAULT_SET_TEMPO: SetTempo = { bpm: 120, beatsPerBar: 4 };
 export const MAX_GAP_BARS = 32;
 export const MAX_GAP_SEC = 120;
 
@@ -154,20 +149,18 @@ export function songsInOrder(set: SetDoc): SongDoc[] {
 }
 
 export function clampSetTempo(tempo: SetTempo): SetTempo {
-  const beatsPerBar = Math.min(16, Math.max(1, Math.round(tempo.beatsPerBar)));
+  const beats = String(Math.min(MAX_BEATS, Math.max(1, Math.round(tempo.beatsPerBar))));
   return {
     bpm: Math.min(MAX_BPM, Math.max(MIN_BPM, Math.round(tempo.bpm * 100) / 100)),
-    beatsPerBar,
-    beatUnit: [2, 4, 8, 16].includes(tempo.beatUnit) ? tempo.beatUnit : 4,
-    ...meterFields(beatsPerBar, tempo.grouping, tempo.accents),
+    ...(meterFields(tempo.grouping ?? beats, tempo.accents) ?? meterFields(beats, tempo.accents)!),
   };
 }
 
 /** The Set tempo as a Tempo Map from beat 0. */
 export function setTempoMap(tempo: SetTempo): TempoMap {
   const map = constantTempo(tempo.bpm, tempo.beatsPerBar);
-  const meter = meterFields(tempo.beatsPerBar, tempo.grouping, tempo.accents);
-  return { ...map, segments: [{ ...map.segments[0]!, ...(tempo.beatUnit === 4 ? {} : { beatUnit: tempo.beatUnit }), ...meter }] };
+  const meter = { ...(tempo.grouping ? { grouping: tempo.grouping } : {}), ...(tempo.accents ? { accents: tempo.accents } : {}) };
+  return { ...map, segments: [{ ...map.segments[0]!, ...meter }] };
 }
 
 /**

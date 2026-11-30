@@ -9,7 +9,8 @@
  * overridden (for pickups).
  */
 import { type SectionType, defaultSectionName } from './sectionTypes';
-import { type TempoMap, type TempoSegment, beatToSec, beatUnitOf, secToBeat, segmentAt } from './tempo';
+import { type TempoMap, type TempoSegment, beatToSec, secToBeat, segmentAt } from './tempo';
+import { sameMeter } from './meter';
 
 export type SectionId = string;
 
@@ -292,7 +293,7 @@ export function rippleSectionEnd(song: Song, sectionId: SectionId, beat: number)
     .sort((a, b) => a.startBeat - b.startBeat);
   const segments = shifted.filter((s, k) => {
     const prev = shifted[k - 1];
-    return !prev || prev.bpm !== s.bpm || prev.beatsPerBar !== s.beatsPerBar || beatUnitOf(prev) !== beatUnitOf(s);
+    return !prev || prev.bpm !== s.bpm || !sameMeter(prev, s);
   });
   const tempo = { ...song.tempo, segments };
   const endBeat = song.endBeat + delta;

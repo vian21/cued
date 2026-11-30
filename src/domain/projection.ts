@@ -11,8 +11,8 @@
  */
 import { type Arrangement, type CountInBars, type CueKind, type ItemId, cueKind, effectiveCountIn } from './arrangement';
 import { type SectionId, type Song, getSection, sectionRange } from './song';
-import { type Accent, accentsOf } from './meter';
-import { type TempoMap, type TempoSegment, barLines, barStartAtOrBefore, beatUnitOf, segmentAt } from './tempo';
+import { type Accent, type MeterFields, sameAccents, sameMeter } from './meter';
+import { type TempoMap, type TempoSegment, barLines, barStartAtOrBefore, segmentAt } from './tempo';
 
 export type PlacementKind = 'pre-roll' | 'audio' | 'extension';
 
@@ -58,27 +58,29 @@ interface OutBar {
   length: number;
   nominal: number;
   bpm: number;
-  unit: number;
   /** Set only when the source meter has its own grouping or accents, so plain meters project as before. */
-  grouping?: readonly number[];
+  grouping?: string;
   accents?: readonly Accent[];
-  /** The source meter's grouping, kept on a partial bar so it comes back when the bar rejoins. */
-  sourceGrouping?: readonly number[];
+  /** A partial bar of such a meter starts this many beats into the source bar (see MeterFields). */
+  phase?: number;
 }
 
-/** An output bar playing `length` beats of a source bar from beat `from` of it. */
+/**
+ * An output bar playing `length` beats of a source bar from beat `from` of it.
+ * A partial bar of a grouped or accented meter keeps the whole meter and where
+ * it starts in it, so its pulses (tuplets too) stay where the source has them.
+ */
 function outBar(seg: TempoSegment, length = seg.beatsPerBar, from = 0): OutBar {
-  const bar: OutBar = { length, nominal: seg.beatsPerBar, bpm: seg.bpm, unit: beatUnitOf(seg) };
+  const bar: OutBar = { length, nominal: seg.beatsPerBar, bpm: seg.bpm };
   if (!seg.grouping && !seg.accents) return bar;
   const whole = from === 0 && length === seg.beatsPerBar;
   return {
     ...bar,
-    ...(seg.grouping ? (whole ? { grouping: seg.grouping } : { sourceGrouping: seg.grouping }) : {}),
-    accents: accentsOf(seg).slice(from, from + length),
+    ...(seg.grouping || !whole ? { grouping: seg.grouping ?? String(seg.beatsPerBar) } : {}),
+    ...(seg.accents ? { accents: seg.accents } : {}),
+    ...(from > 0 ? { phase: from } : {}),
   };
 }
-
-const sameList = <T>(a: readonly T[] | undefined, b: readonly T[] | undefined) => JSON.stringify(a) === JSON.stringify(b);
 
 export function projectArrangement(song: Song, arrangement: Arrangement): Projection {
   const placements: Placement[] = [];
@@ -210,23 +212,28 @@ function joinShortBars(bars: OutBar[]): OutBar[] {
       prev.length < prev.nominal &&
       bar.length < bar.nominal &&
       prev.bpm === bar.bpm &&
-      prev.unit === bar.unit &&
       prev.length + bar.length === prev.nominal &&
-      !!prev.accents === !!bar.accents
+      prev.grouping === bar.grouping &&
+      sameAccents(prev.accents ?? [], bar.accents ?? []) &&
+      (prev.grouping === undefined || (prev.phase ?? 0) + prev.length === bar.phase)
     ) {
-      const { sourceGrouping, ...joined } = prev;
-      out[out.length - 1] = {
-        ...joined,
-        length: prev.nominal,
-        ...(prev.accents && bar.accents ? { accents: [...prev.accents, ...bar.accents] } : {}),
-        ...(sourceGrouping && sameList(sourceGrouping, bar.sourceGrouping) ? { grouping: sourceGrouping } : {}),
-      };
+      // The two halves of one source bar make the whole bar again. A grouping
+      // that only stood in for a plain number of beats goes.
+      const { phase, grouping, ...joined } = prev;
+      out[out.length - 1] = { ...joined, length: prev.nominal, ...(grouping && !/^\d+$/.test(grouping) ? { grouping } : {}) };
       continue;
     }
     out.push(bar);
   }
   return out;
 }
+
+const meterOfBar = (bar: OutBar): MeterFields => ({
+  beatsPerBar: bar.length,
+  ...(bar.grouping ? { grouping: bar.grouping } : {}),
+  ...(bar.accents ? { accents: bar.accents } : {}),
+  ...(bar.phase ? { phase: bar.phase } : {}),
+});
 
 function buildTempo(bars: OutBar[], fallback: TempoMap): TempoMap {
   const segments: TempoSegment[] = [];
@@ -236,16 +243,9 @@ function buildTempo(bars: OutBar[], fallback: TempoMap): TempoMap {
     if (
       !prev ||
       prev.bpm !== bar.bpm ||
-      prev.beatsPerBar !== bar.length ||
-      beatUnitOf(prev) !== bar.unit ||
-      !sameList(prev.grouping, bar.grouping) ||
-      !sameList(prev.accents, bar.accents)
+      !sameMeter(prev, meterOfBar(bar))
     ) {
-      segments.push({
-        ...(bar.unit === 4 ? { startBeat: beat, bpm: bar.bpm, beatsPerBar: bar.length } : { startBeat: beat, bpm: bar.bpm, beatsPerBar: bar.length, beatUnit: bar.unit }),
-        ...(bar.grouping ? { grouping: bar.grouping } : {}),
-        ...(bar.accents ? { accents: bar.accents } : {}),
-      });
+      segments.push({ startBeat: beat, bpm: bar.bpm, ...meterOfBar(bar) });
     }
     beat += bar.length;
   }

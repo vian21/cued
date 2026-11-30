@@ -64,7 +64,7 @@ describe('project reducer + history', () => {
   });
 
   it('makes coalesced actions with the same key one undo step', () => {
-    const tempo = (bpm: number) => ({ type: 'history/coalesce' as const, key: 'tap', action: { type: 'set/setTempo' as const, tempo: { bpm, beatsPerBar: 4, beatUnit: 4 } } });
+    const tempo = (bpm: number) => ({ type: 'history/coalesce' as const, key: 'tap', action: { type: 'set/setTempo' as const, tempo: { bpm, beatsPerBar: 4 } } });
     const start = initialHistory(createSet('s', 'Set', idFactory('t')));
     const tapped = [tempo(100), tempo(110), tempo(118)].reduce(historyReducer, start);
     expect(tapped.present.tempo.bpm).toBe(118);

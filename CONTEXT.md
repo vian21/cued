@@ -80,10 +80,10 @@ A named lane of the Set for display, playback, and export (one stem each). Each 
 - **Guide Vocal**: recorded spoken cues in its own language (English or French). They announce Section Names, Count-Ins, and Dynamic Cues. The sample is chosen by exact Section Name first ("Chorus 2"), then by Section Type ("Chorus"). If neither exists, the cue is silent. There is no text-to-speech.
 
 **Grouping**:
-How the beats of a bar are grouped, written in the metr shorthand: `2+2+3` for 7/8, `3*2+2` for 3+3+2, `[3+2]*2`. Part of the meter (the time signature) at a tempo change. Without one, a bar is one group.
+How a bar is built, written in the metr shorthand as its Beats per bar: `2+2+3` for 7, `3*2+2` for 3+3+2, `[3+2]*2`, and tuplets such as `3:2+2` (3 pulses in the time of 2 beats, then 2 beats: a bar of 4 beats with 5 pulses). Part of the meter (the time signature) at a tempo change. Without one, a bar is one group of whole beats. Every beat is a quarter note, so time signatures are always n/4.
 
 **Accent**:
-How the Click plays a beat of the bar: accented (the downbeat sound), plain, or off. By default the first beat of each group is accented. Set per meter by clicking the beat dots in the Time Signature sheet.
+How the Click plays a pulse of the bar: accented (the downbeat sound), plain, or off. The Click plays every pulse, tuplet pulses included. By default the first pulse of each group is accented. Set per meter by clicking the dots in the Time Signature sheet.
 
 **Guide Track**:
 Any Track except Audio: Click, Drone, or Guide Vocal.

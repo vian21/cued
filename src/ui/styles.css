@@ -478,9 +478,9 @@ body.is-col-resizing, body.is-col-resizing * { cursor: col-resize !important; }
 
 body.is-moving-region, body.is-moving-region * { cursor: grabbing !important; }
 
-/* Accent dots (Time Signature sheet), like the Quad Cortex metronome. */
-.accent-dots { display: flex; align-items: center; gap: 6px; min-height: 28px; flex-wrap: wrap; }
-.accent-dot { width: 14px; height: 14px; padding: 0; border-radius: 50%; border: 1.5px solid #cfe6ff; background: #cfe6ff; opacity: 0.55; cursor: pointer; }
-.accent-dot.strong { width: 20px; height: 20px; background: #fff; border-color: #fff; opacity: 1; box-shadow: 0 0 8px rgb(255 255 255 / 0.45); }
-.accent-dot.off { background: transparent; opacity: 0.5; }
-.accent-dot.group-start { margin-left: 8px; }
+/* Accent dots (Time Signature sheet): white accented, grey plain, a ring when silent. */
+.accent-dots { display: flex; align-items: center; gap: 5px; min-height: 28px; flex-wrap: wrap; }
+.accent-dot { width: 10px; height: 10px; padding: 0; border-radius: 50%; border: 1px solid #8a94a3; background: #8a94a3; cursor: pointer; }
+.accent-dot.strong { background: #fff; border-color: #fff; }
+.accent-dot.off { background: transparent; }
+.accent-dot.group-start { margin-left: 7px; }

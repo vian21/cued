@@ -8,14 +8,13 @@
  * - Signature: one pill per meter change. Double-click to add; right-click to
  *   edit or remove.
  */
-import { groupingText } from '../../domain/meter';
+import { meterOf } from '../../domain/meter';
 import { useRef, useState } from 'react';
 import type { SetProjection } from '../../domain/setProjection';
 import { sourceNear } from '../../domain/setProjection';
 import {
   MAX_BPM,
   MIN_BPM,
-  beatUnitOf,
   meterText,
   moveTempoChange,
   nearestBarLine,
@@ -126,7 +125,7 @@ export function GlobalRows() {
     let tempo = doc.song.tempo;
     const src = tempo.segments.find((s) => s.startBeat === dr.point.sourceStart);
     if (!src) return;
-    if (dr.bpm !== src.bpm) tempo = setTempoChange(tempo, src.startBeat, dr.bpm, src.beatsPerBar, beatUnitOf(src));
+    if (dr.bpm !== src.bpm) tempo = setTempoChange(tempo, src.startBeat, dr.bpm, src.beatsPerBar, src);
     if (!dr.point.opening && dr.beat !== dr.point.outBeat) {
       const to = cmd.sourceBarNear(dr.beat);
       if (to && to.songId === dr.point.songId) tempo = moveTempoChange(tempo, src.startBeat, to.bar);
@@ -139,7 +138,9 @@ export function GlobalRows() {
   const meters = projection.songs.flatMap((span) => {
     let last = '';
     return span.local.tempo.segments.flatMap((seg) => {
-      const text = seg.grouping ? `${meterText(seg)} ${groupingText(seg.grouping)}` : meterText(seg);
+      // A partial bar (a pickup) shows its beats alone.
+      const whole = !seg.phase && meterOf(seg).beats === seg.beatsPerBar;
+      const text = seg.grouping && whole ? `${meterText(seg)} ${seg.grouping}` : meterText(seg);
       const outBeat = span.startBeat + seg.startBeat;
       if (text === last) return [];
       last = text;

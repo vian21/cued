@@ -9,7 +9,7 @@ import type { GuideEvent } from '../domain/guides';
 import type { Pitch } from '../domain/keys';
 import { type SetDoc, type Track, audioTrackOf, clickKitFor } from '../domain/set';
 import { type SetProjection, songAt } from '../domain/setProjection';
-import { accentsOf } from '../domain/meter';
+import { barPulses, meterOf } from '../domain/meter';
 import { barStartAtOrBefore, beatToSec, secToBeat, segmentAt } from '../domain/tempo';
 
 export interface SampleLibrary {
@@ -146,11 +146,14 @@ export function countInHits(sp: SetProjection, set: SetDoc, library: SampleLibra
   const beat = secToBeat(sp.tempo, fromSec);
   const kit = track && kitOf(library, clickKitFor(track, songAt(sp, beat)?.songId ?? null));
   if (!track || !kit || bars <= 0) return [];
-  const seg = segmentAt(sp.tempo, barStartAtOrBefore(sp.tempo, beat));
+  // Whole bars of the meter there, from its bar line (a partial bar counts in as the whole bar).
+  const { phase: _, ...at } = segmentAt(sp.tempo, barStartAtOrBefore(sp.tempo, beat));
+  const seg = { ...at, beatsPerBar: meterOf(at).beats };
   const beatSec = 60 / seg.bpm;
+  const pulses = barPulses(seg);
   const total = bars * seg.beatsPerBar;
-  const accents = accentsOf(seg);
-  return Array.from({ length: total }, (_, i) => ({ i, accent: accents[i % seg.beatsPerBar] ?? 'normal' }))
+  return Array.from({ length: bars }, (_, bar) => pulses.map((p) => ({ ...p, at: bar * seg.beatsPerBar + p.at })))
+    .flat()
     .filter(({ accent }) => accent !== 'off')
-    .map(({ i, accent }) => ({ trackId: COUNT_IN_CHANNEL, atSec: -(total - i) * beatSec, url: baseUrl + (accent === 'strong' ? kit.accent : kit.beat) }));
+    .map(({ at, accent }) => ({ trackId: COUNT_IN_CHANNEL, atSec: -(total - at) * beatSec, url: baseUrl + (accent === 'strong' ? kit.accent : kit.beat) }));
 }
