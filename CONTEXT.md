@@ -126,7 +126,7 @@ The UI is in English or French (View ▸ Language). French follows Logic Pro and
 | English | Français |
 |---|---|
 | Set | set |
-| Song | morceau |
+| Song | chanson |
 | Section | section |
 | Section Type | type de section |
 | Section Name | nom de section |
