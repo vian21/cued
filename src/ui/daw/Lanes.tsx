@@ -9,10 +9,11 @@ import { useTranslation } from 'react-i18next';
 import { peakRange } from '../../audio/peaks';
 import { droneRegionKey, droneRegionsOf, projectDroneRegions } from '../../domain/drone';
 import { resolveSectionSample } from '../../domain/guideVocal';
+import { countBarAfter, countsIn } from '../../domain/guides';
 import { type Track, audioTrackOf, clickKitFor } from '../../domain/set';
 import { itemAt, sourceAt, sourceNear } from '../../domain/setProjection';
 import { getSection } from '../../domain/song';
-import { barBeatAt, barLines, beatToSec } from '../../domain/tempo';
+import { type TempoMap, barBeatAt, barLines, barStartAtOrBefore, beatToSec, segmentAt } from '../../domain/tempo';
 import { t } from '../../i18n';
 import { CLICK_MIME, CUE_MIME, type CueDrag, cueLabel } from '../sampleManifest';
 import { sectionColor, textOn } from '../sectionColors';
@@ -340,6 +341,12 @@ function ClickLane({ track }: { track: Extract<Track, { kind: 'metronome' }> }) 
       {menu.element}
     </div>
   );
+}
+
+/** The counts spoken from beat `from` to the end of the bar at `bar`, as the guide schedule says them. */
+function countsText(tempo: TempoMap, bar: number, from: number): string {
+  const beats = segmentAt(tempo, bar).beatsPerBar;
+  return Array.from({ length: Math.max(0, beats - from + 1) }, (_, i) => from + i).join(' ');
 }
 
 /** A Song's region on a Click or Drone Track is selected. */
@@ -684,7 +691,9 @@ function GuideLane({ track }: { track: Extract<Track, { kind: 'guide' }> }) {
               {sample ? section.name : t('lane.silent', { name: section.name })}
             </div>
             <div className="region-body" style={{ padding: '2px 5px', fontSize: 10.5, opacity: 0.85 }}>
-              {c.bars === 1 ? '… 2 3 4' : '… · 1 2 3 4'}
+              {c.bars === 1
+                ? `… ${countsText(projection.tempo, c.outStartBeat, 2)}`
+                : `… · ${countsText(projection.tempo, barStartAtOrBefore(projection.tempo, c.outStartBeat + c.lengthBeats - 1), 1)}`}
             </div>
           </div>
         );
@@ -693,7 +702,10 @@ function GuideLane({ track }: { track: Extract<Track, { kind: 'guide' }> }) {
         const selected = view.selection?.kind === 'cue' && view.selection.id === c.id;
         const beat = drag?.id === c.id ? drag.beat : c.outBeat;
         // A placed sample is drawn as a clip to the end of its bar, or to the next one in the bar.
-        const nextBar = barLines(projection.tempo, beat + 1, beat + 65)[0] ?? beat + 4;
+        // A Key Change cue also covers the bar it counts.
+        const counting = c.kind === 'cue' && countsIn(c.cue);
+        const countBar = countBarAfter(projection.tempo, beat);
+        const nextBar = counting ? countBar + segmentAt(projection.tempo, countBar).beatsPerBar : (barLines(projection.tempo, beat + 1, beat + 65)[0] ?? beat + 4);
         const nextCue = Math.min(...projection.cues.filter((o) => o.id !== c.id && o.outBeat > beat).map((o) => o.outBeat));
         const end = Math.min(nextBar, nextCue);
         const label = cueLabel(lang, c.kind, c.cue);
@@ -721,7 +733,9 @@ function GuideLane({ track }: { track: Extract<Track, { kind: 'guide' }> }) {
             }}
           >
             <div className="region-head">{label}</div>
-            <div className="region-body" />
+            <div className="region-body" style={{ padding: '2px 5px', fontSize: 10.5, opacity: 0.85 }}>
+              {counting && `… · ${countsText(projection.tempo, countBar, 1)}`}
+            </div>
           </div>
         );
       })}

@@ -5,6 +5,9 @@
  *
  * Count-In pattern: a 1-bar Count-In says "[Section]… 2, 3, 4". A 2-bar
  * Count-In says the name in the first bar, then "1, 2, 3, 4" in the second.
+ * A Key Change Up or Down Dynamic Cue counts in like a 2-bar Count-In: the
+ * name in its bar, then "1, 2, 3, 4" in the next. The name is longer than a
+ * beat at most tempos, so it gets a bar to itself.
  */
 import { projectDroneRegions } from './drone';
 import type { SectionType } from './sectionTypes';
@@ -51,13 +54,34 @@ export function guideSchedule(song: Song, projection: Projection): GuideEvent[] 
     }
   }
 
-  for (const cue of projection.cues) events.push({ lane: 'guide', outBeat: cue.outBeat, sample: cueSample(cue.kind, cue.cue) });
+  for (const cue of projection.cues) {
+    events.push({ lane: 'guide', outBeat: cue.outBeat, sample: cueSample(cue.kind, cue.cue) });
+    if (cue.kind !== 'cue' || !countsIn(cue.cue)) continue;
+    const bar = countBarAfter(tempo, cue.outBeat);
+    const beatsInBar = Math.min(segmentAt(tempo, bar).beatsPerBar, totalBeats - bar);
+    for (let n = 1; n <= beatsInBar; n++) {
+      events.push({ lane: 'guide', outBeat: bar + n - 1, sample: { kind: 'count', n } });
+    }
+  }
 
   for (const span of projectDroneRegions(song, projection)) {
     events.push({ lane: 'drone', startBeat: span.startBeat, endBeat: span.endBeat, root: span.root });
   }
 
   return events.sort((a, b) => startOf(a) - startOf(b));
+}
+
+/** The bar a counting Dynamic Cue at `outBeat` counts in: the one after its own. */
+export function countBarAfter(tempo: TempoMap, outBeat: number): number {
+  const bar = barStartAtOrBefore(tempo, outBeat);
+  return bar + segmentAt(tempo, bar).beatsPerBar;
+}
+
+/** The Dynamic Cues that count in the next bar, like a 2-bar Count-In. */
+const COUNTING_CUES: ReadonlySet<string> = new Set(['key-change-up', 'key-change-down']);
+
+export function countsIn(cue: string): boolean {
+  return COUNTING_CUES.has(cue);
 }
 
 function cueSample(kind: CueKind, key: string): GuideSample {

@@ -100,7 +100,7 @@ _Avoid_: Cue (by itself), instruction.
 A Dynamic Cue, spoken Section Name, or count dragged from the Browser to a bar of a Guide Vocal Track. Like a Dynamic Cue, it belongs to the Arrangement Item it lands in and moves with it.
 
 **Count-In**:
-A Guide Vocal cue that announces the next Section and counts into it, for example "Chorus... 2, 3, 4". It plays over the last one or two bars before that Section. Before the first Section it plays over added pre-roll bars.
+A Guide Vocal cue that announces the next Section and counts into it, for example "Chorus... 2, 3, 4". It plays over the last one or two bars before that Section. Before the first Section it plays over added pre-roll bars. It counts every beat of the bar: "Verse... 2, 3" in 3/4, "Verse... 2, 3, 4, 5, 6" in 6/8. A Key Change Up or Key Change Down Dynamic Cue counts in like a 2-bar Count-In: its name in its bar, then "1, 2, 3, 4" in the next.
 
 **Playback Count-in**:
 Click bars (1, 2, or 4) before playback starts, like Logic's count-in. It is heard even when the Click Tracks are muted. Not to be confused with the spoken Count-In.
