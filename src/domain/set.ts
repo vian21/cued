@@ -135,11 +135,6 @@ export function clampGap(gap: Gap): Gap {
   return { unit: gap.unit, value };
 }
 
-export function gapText(gap: Gap): string {
-  if (gap.value === 0) return 'No gap';
-  return gap.unit === 'bars' ? `${gap.value} bar${gap.value === 1 ? '' : 's'}` : `${gap.value} s`;
-}
-
 /** Songs in Set order. */
 export function songsInOrder(set: SetDoc): SongDoc[] {
   return set.order.flatMap((e) => {

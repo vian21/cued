@@ -147,5 +147,3 @@ export function scheduleVoice(
   source.onended = () => env.disconnect();
   return source;
 }
-
-export const sourceKey = (source: VoiceSource): string => (source.kind === 'recording' ? `rec:${source.audioId}` : source.url);

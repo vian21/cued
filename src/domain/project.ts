@@ -55,8 +55,6 @@ import {
 } from './song';
 import { type TempoMap, barBeatAt, beatAfterBars, beatAtBar } from './tempo';
 
-export type { SongDoc } from './set';
-
 type SetAction =
   | { type: 'set/rename'; title: string }
   | { type: 'set/setDefaultCountIn'; bars: CountInBars }
