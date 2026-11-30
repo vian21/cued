@@ -8,6 +8,7 @@ import { audioContext } from '../../audio/context';
 import type { PlaybackPlan } from '../../audio/plan';
 import type { SetDoc } from '../../domain/set';
 import { type ExportProblem, problemLabel } from '../../export/checks';
+import { DEFAULT_STEM_PATTERN, STEM_NAME_PRESETS, setNameValues, stemFileNames, stemsZipName } from '../../export/fileNames';
 import { renderStems } from '../../export/stems';
 import type { BitDepth } from '../../export/wav';
 import type { PromptSpec } from '../Dialog';
@@ -38,25 +39,49 @@ export function useStemExport(params: {
       const go = await prompt({ title: 'Warning', list: problems.map(problemLabel), fields: [], submitLabel: 'Export Anyway' });
       if (!go) return;
     }
+    const values = setNameValues(set, new Date());
+    const chosen = (x: Record<string, string>) => set.tracks.flatMap((t, i) => (x[`track:${t.id}`] === 'true' ? [{ track: t, number: i + 1 }] : []));
+    const fileNames = (x: Record<string, string>) =>
+      stemFileNames(
+        x['pattern'] ?? '',
+        chosen(x).map(({ track, number }) => ({ number, name: track.name })),
+        values,
+      );
     const v = await prompt({
       title: 'Export All Tracks as Audio Files',
       submitLabel: 'Export',
+      wide: true,
       fields: [
         ...set.tracks.map((t, i) => ({ key: `track:${t.id}`, label: i === 0 ? 'Tracks:' : '', kind: 'checkbox' as const, value: true, text: t.name })),
         { key: 'rate', label: 'Sample Rate:', kind: 'select', value: '48000', options: SAMPLE_RATES.map((r) => ({ value: String(r), label: `${r / 1000} kHz` })) },
         { key: 'depth', label: 'Bit Depth:', kind: 'select', value: '24', options: [16, 24].map((b) => ({ value: String(b), label: `${b}-bit` })) },
         { key: 'mix', label: 'Mix:', kind: 'checkbox', value: true, text: 'Include Volume and Pan' },
+        {
+          key: 'preset',
+          label: 'File Names:',
+          kind: 'select',
+          value: DEFAULT_STEM_PATTERN,
+          wide: true,
+          options: [...STEM_NAME_PRESETS.map((p) => ({ value: p.pattern, label: p.label })), { value: '', label: 'Custom' }],
+        },
+        { key: 'pattern', label: 'Pattern:', kind: 'text', value: DEFAULT_STEM_PATTERN },
+        { key: 'example', label: '', kind: 'computed', compute: (x) => fileNames(x)[0] ?? '' },
       ],
+      // A preset fills in the pattern; a pattern typed by hand shows its preset, or Custom.
+      update: (next, prev) => {
+        if (next['preset'] !== prev['preset'] && next['preset']) return { ...next, pattern: next['preset'] };
+        if (next['pattern'] !== prev['pattern']) return { ...next, preset: STEM_NAME_PRESETS.find((p) => p.pattern === next['pattern'])?.pattern ?? '' };
+        return next;
+      },
       validate: (x) => (set.tracks.some((t) => x[`track:${t.id}`] === 'true') ? null : 'Choose at least one Track.'),
     });
     if (!v) return;
     const withMix = v['mix'] === 'true';
-    const tracks = set.tracks
-      .filter((t) => v[`track:${t.id}`] === 'true')
-      .map((t) => {
-        const m = mixOf(mix, t);
-        return { id: t.id, name: t.name, volume: withMix ? m.volume : 1, pan: withMix ? m.pan : 0 };
-      });
+    const names = fileNames(v);
+    const tracks = chosen(v).map(({ track }, i) => {
+      const m = mixOf(mix, track);
+      return { id: track.id, fileName: names[i]!, volume: withMix ? m.volume : 1, pan: withMix ? m.pan : 0 };
+    });
 
     const controller = new AbortController();
     abort.current = controller;
@@ -71,7 +96,7 @@ export function useStemExport(params: {
         onProgress: setProgress,
         signal: controller.signal,
       });
-      download(zip, `${set.title} Stems.zip`);
+      download(zip, stemsZipName(set.title));
     } catch (e) {
       if (!(e instanceof DOMException && e.name === 'AbortError')) {
         await prompt({ title: 'Export Failed', message: e instanceof Error ? e.message : String(e), fields: [], submitLabel: 'OK' });

@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { stemFileName } from './stems';
 import { encodePcm, wavHeader } from './wav';
 import { BlobWriter, TextReader, ZipWriter } from '@zip.js/zip.js';
 import { buildZip, readZip } from './zip';
@@ -46,9 +45,5 @@ describe('zip', () => {
 
   it('rejects what is not a zip', async () => {
     await expect(readZip(new Blob(['not a zip']))).rejects.toThrow();
-  });
-
-  it('names stems by Track order', () => {
-    expect(stemFileName(1, 'Guide: EN/FR')).toBe('02 Guide- EN-FR.wav');
   });
 });

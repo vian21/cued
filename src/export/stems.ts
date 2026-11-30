@@ -11,7 +11,8 @@ import { type ZipInput, buildZip } from './zip';
 
 export interface StemTrack {
   id: string;
-  name: string;
+  /** The stem's name inside the zip (fileNames.ts). */
+  fileName: string;
   /** Fader level and pan baked into the stem (1 and 0 for a flat stem). */
   volume: number;
   pan: number;
@@ -26,12 +27,6 @@ export interface StemOptions {
 const TAIL_SEC = 2;
 const WINDOW_SEC = 30;
 const CHANNELS = 2;
-
-/** File name inside the zip: Track order, then name, e.g. "02 Click.wav". */
-export function stemFileName(index: number, name: string): string {
-  const safe = name.replace(/[\\/:*?"<>|]+/g, '-').trim() || 'Track';
-  return `${String(index + 1).padStart(2, '0')} ${safe}.wav`;
-}
 
 /** A WAV file stores its size in 32 bits, so one stem stays under 4 GB. */
 const MAX_WAV_BYTES = 0xffffffff;
@@ -94,7 +89,7 @@ export async function renderStems(params: {
       parts.push(new Blob([pcm]));
       onProgress?.((index + (w + 1) / windows) / tracks.length);
     }
-    entries.push({ name: stemFileName(index, track.name), data: new Blob(parts) });
+    entries.push({ name: track.fileName, data: new Blob(parts) });
   }
   return buildZip(entries);
 }
