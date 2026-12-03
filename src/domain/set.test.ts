@@ -208,7 +208,7 @@ describe('Set', () => {
   });
 
   describe('the length of a Song without a recording', () => {
-    // 16 bars: an 8-bar Intro played twice, then 8 unmarked bars.
+    // An 8-bar Intro and its copy (a Section of its own), then 8 unmarked bars.
     const blank = run([
       { type: 'song/create', songId: 'N', title: 'New', bars: 16, tempo: constantTempo(100), key: null, idSeed: 'n' },
       { type: 'section/mark', songId: 'N', beat: 0, bars: 8, sectionType: 'intro', idSeed: 'm' },
@@ -225,13 +225,13 @@ describe('Set', () => {
 
     it('grows and shrinks the unmarked bars at the end', () => {
       expect(played(setLength(30))).toBe(30);
-      expect(setLength(30).present.songs['N']!.song.endBeat).toBe(88);
+      expect(setLength(30).present.songs['N']!.song.endBeat).toBe(120);
       expect(played(setLength(20))).toBe(20);
-      expect(sections(setLength(20))).toEqual([['intro', 0], [null, 32]]);
+      expect(sections(setLength(20))).toEqual([['intro', 0], ['intro', 32], [null, 64]]);
     });
 
     it('drops the unmarked bars but never cuts a marked Section', () => {
-      expect(sections(setLength(16))).toEqual([['intro', 0]]);
+      expect(sections(setLength(16))).toEqual([['intro', 0], ['intro', 32]]);
       expect(played(setLength(1))).toBe(16);
       expect(setLength(1).present.songs['N']!.arrangement.items).toHaveLength(2);
     });
@@ -239,10 +239,10 @@ describe('Set', () => {
     it('adds unmarked bars after a marked last item, never more of the Section', () => {
       const marked = setLength(16);
       const longer = setLength(20, marked);
-      expect(sections(longer)).toEqual([['intro', 0], [null, 32]]);
+      expect(sections(longer)).toEqual([['intro', 0], ['intro', 32], [null, 64]]);
       expect(longer.present.songs['N']!.arrangement.items.map((i) => i.extensionBars)).toEqual([0, 0, 0]);
       expect(played(longer)).toBe(20);
-      expect(sections(setLength(16, longer))).toEqual([['intro', 0]]);
+      expect(sections(setLength(16, longer))).toEqual([['intro', 0], ['intro', 32]]);
     });
 
     it('takes back the last item\'s extension first', () => {

@@ -55,6 +55,7 @@ import {
   trimSong,
 } from './song';
 import { playedBars } from './projection';
+import { copyItem, insertSectionCopyItem, needsOwnBars } from './sectionCopies';
 import { type TempoMap, barBeatAt, barsBetween, beatAfterBars, beatAtBar } from './tempo';
 
 type SetAction =
@@ -485,6 +486,11 @@ function reduceSong(state: SetDoc, action: SongAction): ReduceResult {
 
     case 'item/insert': {
       if (!getSection(song, action.sectionId)) return ok(state);
+      // In a Song without a recording, playing a Section again plays a copy of it.
+      if (needsOwnBars(doc, action.sectionId)) {
+        const copied = insertSectionCopyItem(doc, action.sectionId, action.index, idFactory(action.idSeed));
+        return copied ? put(copied) : ok(state);
+      }
       const item: ArrangementItem = newItem(idFactory(action.idSeed)(), action.sectionId);
       return put({ ...doc, arrangement: insertItem(arrangement, item, action.index) });
     }
@@ -503,10 +509,19 @@ function reduceSong(state: SetDoc, action: SongAction): ReduceResult {
     }
     case 'item/move':
       return put({ ...doc, arrangement: moveItem(arrangement, action.itemId, action.toIndex) });
-    case 'item/duplicate':
+    case 'item/duplicate': {
+      const item = arrangement.items.find((i) => i.id === action.itemId);
+      if (item && !hasAudio(song)) {
+        const copied = copyItem(doc, item, action.toIndex, idFactory(action.idSeed));
+        return copied ? put(copied) : ok(state);
+      }
       return put({ ...doc, arrangement: duplicateItem(arrangement, action.itemId, idFactory(action.idSeed)(), action.toIndex) });
-    case 'item/update':
-      return put({ ...doc, arrangement: updateItem(arrangement, action.itemId, action.patch) });
+    }
+    case 'item/update': {
+      // A Song without a recording repeats by copying (item/duplicate), so its items play once.
+      const patch = hasAudio(song) ? action.patch : { ...action.patch, ...(action.patch.repeats !== undefined ? { repeats: 1 } : {}) };
+      return put({ ...doc, arrangement: updateItem(arrangement, action.itemId, patch) });
+    }
     case 'item/setAudioTrack': {
       const item = arrangement.items.find((i) => i.id === action.itemId);
       const track = state.tracks.find((t) => t.id === action.trackId);

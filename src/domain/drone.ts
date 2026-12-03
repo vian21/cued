@@ -75,20 +75,32 @@ function withRegions(song: Song, regions: readonly DroneRegion[]): Song {
 }
 
 /**
- * Adds a region at source beat `startBeat`, filling to the next region or the
- * Song end. A region covering the point is trimmed to end there, so this is
- * also how a key change is started inside an existing pad.
+ * Adds a region where a key is dropped, at source beat `beat`: it fills the
+ * Song from there to the next region that drones, or the Song end. A region
+ * playing there ends at that point, so this is also how a key change starts.
+ * Regions that drone nothing (no key of their own in a Song with no key) count
+ * as empty bars and are filled over.
  */
-export function addDroneRegion(song: Song, id: string, startBeat: number, key: string | null): Song {
-  const start = Math.min(song.endBeat - 1, Math.max(song.startBeat, Math.round(startBeat)));
-  const before = droneRegionsOf(song);
-  if (before.some((r) => r.startBeat === start)) return song;
-  const regions = before.map((r) => (r.startBeat < start && r.endBeat > start ? { ...r, endBeat: start } : r));
-  const next = regions.filter((r) => r.startBeat > start).reduce((earliest, r) => Math.min(earliest, r.startBeat), song.endBeat);
-  return withRegions(song, [...regions, { id, startBeat: start, endBeat: next, key }]);
+export function addDroneRegion(song: Song, id: string, beat: number, key: string | null): Song {
+  const start = Math.min(song.endBeat - 1, Math.max(song.startBeat, Math.round(beat)));
+  const heard = (r: DroneRegion) => droneRegionKey(song, r) !== null;
+  const end = droneRegionsOf(song)
+    .filter((r) => heard(r) && r.startBeat > start)
+    .reduce((earliest, r) => Math.min(earliest, r.startBeat), song.endBeat);
+  const regions = droneRegionsOf(song).flatMap((r): DroneRegion[] => {
+    if (r.endBeat <= start || r.startBeat >= end) return [r];
+    const before = r.startBeat < start ? [{ ...r, endBeat: start }] : [];
+    const after = r.endBeat > end ? [{ ...r, id: before.length ? `${id}.after` : r.id, startBeat: end }] : [];
+    return [...before, ...after];
+  });
+  return withRegions(song, [...regions, { id, startBeat: start, endBeat: end, key }]);
 }
 
-/** Moves a region's edges or changes its key, clamped between its neighbours and the Song window. */
+/**
+ * Moves a region's edges or changes its key, inside the Song window. An edge
+ * moved into a neighbour trims it, like moving the boundary between them, and
+ * removes it when it covers all of it.
+ */
 export function updateDroneRegion(song: Song, id: string, patch: DroneRegionPatch): Song {
   const regions = [...droneRegionsOf(song)];
   const i = regions.findIndex((r) => r.id === id);
@@ -96,8 +108,8 @@ export function updateDroneRegion(song: Song, id: string, patch: DroneRegionPatc
   const region = regions[i]!;
   const prev = regions[i - 1];
   const next = regions[i + 1];
-  const min = prev ? prev.endBeat : song.startBeat;
-  const max = next ? next.startBeat : song.endBeat;
+  const min = prev ? prev.startBeat : song.startBeat;
+  const max = next ? next.endBeat : song.endBeat;
   let start = Math.min(max - 1, Math.max(min, Math.round(patch.startBeat ?? region.startBeat)));
   let end = Math.min(max, Math.max(min + 1, Math.round(patch.endBeat ?? region.endBeat)));
   // An edge dragged past the other one stops one beat before (or after) it.
@@ -109,7 +121,55 @@ export function updateDroneRegion(song: Song, id: string, patch: DroneRegionPatc
   const key = patch.key !== undefined ? patch.key : region.key;
   if (start === region.startBeat && end === region.endBeat && key === region.key) return song;
   regions[i] = { id, startBeat: start, endBeat: end, key };
-  return withRegions(song, regions);
+  return withRegions(song, trimNeighbours(regions, i));
+}
+
+/** Trims the regions either side of region `i` back to its edges where they overlap it, dropping any it covers. */
+function trimNeighbours(regions: DroneRegion[], i: number): DroneRegion[] {
+  const { startBeat, endBeat } = regions[i]!;
+  return regions
+    .map((r, j) => {
+      if (j === i - 1) return { ...r, endBeat: Math.min(r.endBeat, startBeat) };
+      if (j === i + 1) return { ...r, startBeat: Math.max(r.startBeat, endBeat) };
+      return r;
+    })
+    .filter((r) => r.endBeat > r.startBeat);
+}
+
+/**
+ * The regions after the source beat `at` moved by `delta` (bars inserted or
+ * removed there in a Song without a recording): edges at or after `at` move
+ * with it, so the region playing up to `at` grows or shrinks. With
+ * `stretchNext` (bars inserted at the Song start), the region starting at `at`
+ * grows instead. Edges inside a removed stretch move to its start; regions left
+ * empty are dropped.
+ */
+export function rippleDroneRegions(regions: readonly DroneRegion[], at: number, delta: number, stretchNext = false): DroneRegion[] {
+  const move = (x: number) => (x > at || (x === at && !stretchNext) ? x + delta : Math.min(x, at + delta));
+  return regions.map((r) => ({ ...r, startBeat: move(r.startBeat), endBeat: move(r.endBeat) })).filter((r) => r.endBeat > r.startBeat);
+}
+
+/**
+ * The regions after a copy of the stretch [start, end) is inserted at `end`:
+ * the copy drones as the original does, with regions of its own, and
+ * everything after it moves later.
+ */
+export function copyDroneStretch(regions: readonly DroneRegion[], start: number, end: number, makeId: () => string): DroneRegion[] {
+  const length = end - start;
+  const used = new Set<string>();
+  const piece = (r: DroneRegion, from: number, to: number, fresh = false): DroneRegion[] => {
+    if (to <= from) return [];
+    const id = fresh || used.has(r.id) ? makeId() : r.id;
+    used.add(id);
+    return [{ ...r, id, startBeat: from, endBeat: to }];
+  };
+  return regions
+    .flatMap((r) => [
+      ...piece(r, r.startBeat, Math.min(r.endBeat, end)),
+      ...piece(r, Math.max(r.startBeat, start) + length, Math.min(r.endBeat, end) + length, true),
+      ...piece(r, Math.max(r.startBeat, end) + length, r.endBeat + length),
+    ])
+    .sort((a, b) => a.startBeat - b.startBeat);
 }
 
 /** Removes a region; removing the last one leaves the Song silent (`[]`, not the default). */

@@ -24,7 +24,7 @@ The ordered list of Arrangement Items that defines how a Song is played in rehea
 _Avoid_: Structure, flow, plan.
 
 **Arrangement Item**:
-One placement of a specific Section in an Arrangement, with a repeat count. The same Section can be placed more than once. A Song always keeps at least one: deleting its only item unmarks that Section instead, so the Song stays in the Set.
+One placement of a specific Section in an Arrangement, with a repeat count. In a Song with a recording, the same Section can be placed more than once and repeated, replaying the same audio. In a Song without one, a copy or a repeat (Repeat, Duplicate, Option-drag) gets a new Section of its own, with the same type, name, and length, and its bars go where the item goes, so the Song's bars stay in Arrangement order (the Drone playing there stretches over the new bars); the two share nothing, so each can change on its own (a Chorus, then the Chorus with a key change). A Song always keeps at least one: deleting its only item unmarks that Section instead, so the Song stays in the Set.
 _Avoid_: Block, row, entry.
 
 **Section**:
@@ -80,7 +80,7 @@ A named lane of the Set for display, playback, and export (one stem each). Each 
 - **Guide Vocal**: recorded spoken cues in its own language (English or French). They announce Section Names, Count-Ins, and Dynamic Cues. The sample is chosen by exact Section Name first ("Chorus 2"), then by Section Type ("Chorus"). If neither exists, the cue is silent. There is no text-to-speech.
 
 **Drone Region**:
-A stretch of a Song where the Drone plays, in the Song's key or a key of its own. A Song starts with one Drone Region over the whole Song. Regions are resized by their edges, added by dropping a key on empty space, and deleted to leave bars with no Drone. They sit in the recording like Sections, so they follow the Arrangement through repeats and reorders, and a region that reaches the Song end follows it when the Song gets longer. Changing a region's key never changes the Song's key or the audio pitch.
+A stretch of a Song where the Drone plays, in the Song's key or a key of its own. A Song starts with one Drone Region over the whole Song. A key dropped from the Browser starts a region where it lands, filling the Song to the next Drone or the Song end, whatever the Sections; dropped inside a Drone, it is a key change from there. Regions are resized by their edges (an edge dragged into the next region trims it, or removes it when it covers all of it), and deleted to leave bars with no Drone. They sit in the recording like Sections, so they follow the Arrangement through repeats and reorders, and a region that reaches the Song end follows it when the Song gets longer. Changing a region's key never changes the Song's key or the audio pitch.
 
 **Grouping**:
 How a bar is built. The time signature is typed either plain (`4/4`, `7/8`) or in the metr shorthand with no bottom number, where metr works out the signature: `3+2` is 5/8, `3*2+2` is 3+3+2, `[3+2]*2`, and tuplets such as `3:2+2` (a triplet in the time of 2, then 2: 2/4 with 5 pulses). Never a mix of the two. Part of the meter at a tempo change. Without one, a bar is one group of whole beats.

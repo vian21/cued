@@ -7,11 +7,10 @@ import { SONG_KEYS } from '../../domain/keys';
 import { SECTION_TYPES } from '../../domain/sectionTypes';
 import { type Track, type TrackKind, NO_GAP } from '../../domain/set';
 import { itemSpan, songSpan } from '../../domain/setProjection';
-import { getSection } from '../../domain/song';
+import { getSection, hasAudio } from '../../domain/song';
 import { t } from '../../i18n';
 import { sectionTypeLabel } from '../../i18n/text';
 import { sectionColor } from '../sectionColors';
-import { newId } from '../store';
 import type { Commands } from './commands';
 import type { MenuEntry } from './Menu';
 import type { Workspace } from './workspace';
@@ -97,11 +96,14 @@ export function itemMenu(ws: Workspace, cmd: Commands, songId: string, item: Arr
     },
     { label: t('item.renameSection'), disabled: section.type === null, onSelect: onRename },
     { kind: 'separator' },
-    {
-      kind: 'submenu',
-      label: t('item.repeat', { n: item.repeats }),
-      entries: [1, 2, 3, 4, 5, 6, 7, 8].map((n) => ({ label: `×${n}`, checked: item.repeats === n, onSelect: () => patch({ repeats: n }) })),
-    },
+    // A Song without a recording repeats with a copy of the Section after this one; one with a recording replays it.
+    hasAudio(doc.song)
+      ? {
+          kind: 'submenu',
+          label: t('item.repeat', { n: item.repeats }),
+          entries: [1, 2, 3, 4, 5, 6, 7, 8].map((n) => ({ label: `×${n}`, checked: item.repeats === n, onSelect: () => patch({ repeats: n }) })),
+        }
+      : { label: t('item.repeatOnce'), onSelect: () => cmd.duplicateItem(songId, item.id) },
     {
       kind: 'submenu',
       label: item.extensionBars ? t('item.extensionValue', { bars: bars(item.extensionBars) }) : t('item.extension'),
@@ -126,17 +128,6 @@ export function itemMenu(ws: Workspace, cmd: Commands, songId: string, item: Arr
     { label: t('command.duplicate'), shortcut: '⌘D', onSelect: () => cmd.duplicateItem(songId, item.id) },
     { label: t('command.delete'), shortcut: '⌫', onSelect: () => ws.dispatch({ type: 'item/remove', songId, itemId: item.id }) },
   ];
-}
-
-/** "Add Section" lists: the Song's Sections, each added as a new Arrangement Item. */
-export function addSectionEntries(ws: Workspace, songId: string, index?: number): MenuEntry[] {
-  const doc = ws.set.songs[songId];
-  if (!doc) return [];
-  return doc.song.sections.filter((s) => s.type !== null).map((s) => ({
-    label: s.name,
-    swatch: sectionColor(s.type),
-    onSelect: () => ws.dispatch({ type: 'item/insert', songId, sectionId: s.id, index, idSeed: newId() }),
-  }));
 }
 
 /** A Track header: rename, settings, new Tracks, order, and delete. */

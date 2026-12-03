@@ -7,7 +7,7 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { peakRange } from '../../audio/peaks';
-import { droneRegionKey, droneRegionsOf, projectDroneRegions } from '../../domain/drone';
+import { type DroneRegion, droneRegionKey, droneRegionsOf, projectDroneRegions } from '../../domain/drone';
 import { resolveSectionSample } from '../../domain/guideVocal';
 import { countBarAfter, countsIn } from '../../domain/guides';
 import { type Track, audioTrackOf, clickKitFor } from '../../domain/set';
@@ -381,8 +381,8 @@ function KeyRegion(props: {
   );
 }
 
-/** What a Drone key dropped on the lane does there. */
-type DroneDrop = { kind: 'set' } | { kind: 'region'; songId: string; regionId: string } | { kind: 'new'; songId: string; beat: number; outBeat: number };
+/** What a Drone key dropped on the lane does there: the Set's key in an empty Set, else the Section under it drones in that key. */
+type DroneDrop = { kind: 'set' } | { kind: 'new'; songId: string; beat: number; outBeat: number };
 
 /** A Drone clip being resized: the output position of the edge follows the pointer. */
 interface DroneResize {
@@ -394,8 +394,23 @@ interface DroneResize {
   /** Output beats of the clip's edges. */
   start: number;
   end: number;
-  /** Output beat of the dragged edge. */
+  /** Output beat of the dragged edge: where it started, and where it is now. */
+  origin: number;
   beat: number;
+  /** Source beat of the edge where it started (see droneSourceEdge). */
+  sourceEdge: number;
+}
+
+/**
+ * The source beat at a Drone clip's edge: the beat that starts there, or just
+ * after the one that ends there; the region's own edge for a clip in a pre-roll
+ * or extension. A dragged edge moves from here by as many beats as it was
+ * dragged, so it never jumps to whatever bar (often another repeat) is under the pointer.
+ */
+function droneSourceEdge(ws: Workspace, songId: string, region: DroneRegion, edge: 'start' | 'end', outBeat: number): number {
+  const isEnd = Number(edge === 'end');
+  const at = sourceAt(ws.projection, outBeat - isEnd);
+  return at?.songId === songId ? at.sourceBeat + isEnd : [region.startBeat, region.endBeat][isEnd]!;
 }
 
 function DroneLane({ track }: { track: Extract<Track, { kind: 'drone' }> }) {
@@ -434,8 +449,6 @@ function DroneLane({ track }: { track: Extract<Track, { kind: 'drone' }> }) {
     if (empty) return { kind: 'set' };
     const at = songSpanAt(beatAt(clientX));
     if (!at) return null;
-    const hit = regionAt(beatAt(clientX));
-    if (hit) return { kind: 'region', songId: at.span.songId, regionId: hit.region.id };
     const outBeat = geo.snap(beatAt(clientX), alt);
     const src = sourceBeatAt(clientX, alt);
     if (!src || src.songId !== at.span.songId) return null;
@@ -448,21 +461,21 @@ function DroneLane({ track }: { track: Extract<Track, { kind: 'drone' }> }) {
     return key && song?.key === key ? null : key;
   };
 
-  const startResize = (e: React.PointerEvent, edge: 'start' | 'end', clip: DroneResize) => {
+  const startResize = (e: React.PointerEvent, edge: 'start' | 'end', region: DroneRegion, clip: Pick<DroneResize, 'songId' | 'clipKey' | 'start' | 'end'>) => {
     if (e.button !== 0) return;
     e.stopPropagation();
     capturePointer(ref.current, e.pointerId);
-    cmd.selectOnTrack(track.id, { kind: 'drone', id: clip.regionId, songId: clip.songId });
-    setResize({ ...clip, edge, beat: edge === 'start' ? clip.start : clip.end });
+    cmd.selectOnTrack(track.id, { kind: 'drone', id: region.id, songId: clip.songId });
+    const origin = edge === 'start' ? clip.start : clip.end;
+    setResize({ ...clip, regionId: region.id, edge, origin, beat: origin, sourceEdge: droneSourceEdge(ws, clip.songId, region, edge, origin) });
   };
 
   const commitResize = () => {
     if (!resize) return;
     const done = resize;
     setResize(null);
-    const at = sourceAt(projection, done.beat);
-    if (!at || at.songId !== done.songId) return;
-    const beat = Math.round(at.sourceBeat);
+    if (done.beat === done.origin) return;
+    const beat = Math.round(done.sourceEdge + done.beat - done.origin);
     cmd.updateDroneRegion(done.songId, done.regionId, done.edge === 'start' ? { startBeat: beat } : { endBeat: beat });
   };
 
@@ -483,8 +496,6 @@ function DroneLane({ track }: { track: Extract<Track, { kind: 'drone' }> }) {
         if (hit) {
           const { song } = hit;
           const keyName = droneRegionKey(song, hit.region);
-          const src = sourceBeatAt(e.clientX, e.altKey);
-          const addBeat = src && src.songId === song.id ? src.sourceBeat : hit.region.startBeat;
           cmd.selectOnTrack(track.id, { kind: 'drone', id: hit.region.id, songId: song.id });
           menu.open(e, [
             { kind: 'heading', label: `${song.title} · ${track.name}` },
@@ -493,20 +504,18 @@ function DroneLane({ track }: { track: Extract<Track, { kind: 'drone' }> }) {
               label: t('song.key', { key: keyName ?? t('lane.noKey') }),
               entries: keyEntries(keyName, (k) => cmd.setDroneKey(song.id, hit.region.id, regionKey(song.id, k))),
             },
-            { label: t('lane.addDroneHere'), onSelect: () => cmd.addDroneRegion(song.id, addBeat) },
             { label: t('lane.deleteDrone'), shortcut: '⌫', onSelect: () => cmd.removeDroneRegion(song.id, hit.region.id) },
             { kind: 'separator' },
             ...timelineMenu(ws, cmd, outBeat),
           ]);
           return;
         }
+        // Bars with no Drone: the Song's key, as on the Song.
         if (at) {
-          const { span, song } = at;
-          const src = sourceBeatAt(e.clientX, e.altKey);
-          const addBeat = src && src.songId === span.songId ? src.sourceBeat : song.startBeat;
+          const { song } = at;
           menu.open(e, [
             { kind: 'heading', label: `${song.title} · ${track.name}` },
-            { label: t('lane.addDroneHere'), onSelect: () => cmd.addDroneRegion(span.songId, addBeat) },
+            { kind: 'submenu', label: t('song.key', { key: song.key ?? t('common.notSet') }), entries: keyEntries(song.key, (k) => cmd.setKey(song.id, k)) },
             { kind: 'separator' },
             ...timelineMenu(ws, cmd, outBeat),
           ]);
@@ -538,7 +547,6 @@ function DroneLane({ track }: { track: Extract<Track, { kind: 'drone' }> }) {
         if (!key || !target) return;
         e.preventDefault();
         if (target.kind === 'set') return cmd.setSetKey(key);
-        if (target.kind === 'region') return cmd.setDroneKey(target.songId, target.regionId, regionKey(target.songId, key));
         cmd.addDroneRegion(target.songId, target.beat, regionKey(target.songId, key));
       }}
     >
@@ -569,7 +577,6 @@ function DroneLane({ track }: { track: Extract<Track, { kind: 'drone' }> }) {
                 : { left: geo.x(start), width: Math.max(4, geo.x(resize.beat) - geo.x(start)) }
               : { left: geo.x(start), width: geo.x(end - start) };
           const selected = view.selection?.kind === 'drone' && view.selection.id === region.id && view.selection.songId === span.songId;
-          const target = drop?.kind === 'region' && drop.songId === span.songId && drop.regionId === region.id;
           return (
             <KeyRegion
               key={clipKey}
@@ -577,12 +584,11 @@ function DroneLane({ track }: { track: Extract<Track, { kind: 'drone' }> }) {
               title={keyName ?? t('lane.noKey')}
               left={shown.left}
               width={shown.width}
-              target={target}
               selected={selected}
               onPointerDown={(e) => e.button === 0 && cmd.selectOnTrack(track.id, { kind: 'drone', id: region.id, songId: span.songId })}
             >
-              <span className="arr-resize start" title={t('item.resizeStart')} onPointerDown={(e) => startResize(e, 'start', { songId: span.songId, regionId: region.id, clipKey, edge: 'start', start, end, beat: start })} />
-              <span className="arr-resize end" title={t('item.resizeEnd')} onPointerDown={(e) => startResize(e, 'end', { songId: span.songId, regionId: region.id, clipKey, edge: 'end', start, end, beat: end })} />
+              <span className="arr-resize start" title={t('item.resizeStart')} onPointerDown={(e) => startResize(e, 'start', region, { songId: span.songId, clipKey, start, end })} />
+              <span className="arr-resize end" title={t('item.resizeEnd')} onPointerDown={(e) => startResize(e, 'end', region, { songId: span.songId, clipKey, start, end })} />
             </KeyRegion>
           );
         });

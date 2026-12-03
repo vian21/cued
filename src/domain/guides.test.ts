@@ -87,6 +87,19 @@ describe('guide schedule', () => {
     ]);
   });
 
+  it('plays back-to-back regions in the same key as one pad', () => {
+    const sameKey = {
+      ...song,
+      key: 'G',
+      droneRegions: [
+        { id: 'a', startBeat: 0, endBeat: 8, key: null },
+        { id: 'b', startBeat: 8, endBeat: 16, key: 'G' },
+      ],
+    };
+    const drones = guideSchedule(sameKey, projectArrangement(sameKey, arrangement)).filter((e) => e.lane === 'drone');
+    expect(drones).toEqual([{ lane: 'drone', startBeat: 0, endBeat: 20, root: 'G' }]);
+  });
+
   it('reads key names in sharps, flats, and minor', () => {
     expect([droneRoot('G'), droneRoot('Db'), droneRoot('F#m'), droneRoot('H'), droneRoot(null)]).toEqual(['G', 'C#', 'F#', null, null]);
   });

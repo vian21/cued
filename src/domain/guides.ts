@@ -64,8 +64,15 @@ export function guideSchedule(song: Song, projection: Projection): GuideEvent[] 
     }
   }
 
+  // Back-to-back regions in the same root play as one pad, so it does not restart between them.
+  let pad: Extract<GuideEvent, { lane: 'drone' }> | null = null;
   for (const span of projectDroneRegions(song, projection)) {
-    events.push({ lane: 'drone', startBeat: span.startBeat, endBeat: span.endBeat, root: span.root });
+    if (pad && pad.endBeat === span.startBeat && pad.root === span.root) {
+      pad.endBeat = span.endBeat;
+      continue;
+    }
+    pad = { lane: 'drone', startBeat: span.startBeat, endBeat: span.endBeat, root: span.root };
+    events.push(pad);
   }
 
   return events.sort((a, b) => startOf(a) - startOf(b));

@@ -10,6 +10,7 @@
 import { MAX_BEATS, type MeterFields, meterFields, signatureText } from './meter';
 import type { Arrangement, ArrangementItem } from './arrangement';
 import type { Song } from './song';
+import { unshareSections } from './sectionCopies';
 import { MAX_BPM, MIN_BPM, type TempoMap, constantTempo } from './tempo';
 
 export interface SongDoc {
@@ -172,7 +173,15 @@ export function normalizeSet(doc: SetDoc): SetDoc {
   const saved = doc as Partial<SetDoc>;
   const tempo = saved.tempo ?? DEFAULT_SET_TEMPO;
   const key = saved.key ?? null;
-  return tempo === doc.tempo && key === doc.key ? doc : { ...doc, tempo, key };
+  // Songs without a recording no longer share bars between items (sectionCopies.ts).
+  const songs = Object.fromEntries(
+    Object.entries(doc.songs).map(([id, d]) => {
+      let n = 0;
+      return [id, unshareSections(d, () => `${id}.u${n++}`)];
+    }),
+  );
+  const unchanged = Object.keys(songs).every((id) => songs[id] === doc.songs[id]);
+  return tempo === doc.tempo && key === doc.key && unchanged ? doc : { ...doc, tempo, key, songs };
 }
 
 /** The recordings the Set's Songs use, each once (Songs split from one recording share it). */
