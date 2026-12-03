@@ -22,7 +22,7 @@ import { SECTION_MIME } from './BrowserTree';
 import { newId } from '../store';
 import { commands } from './commands';
 import { type MenuEntry, useContextMenu } from './Menu';
-import { addSectionEntries, itemMenu } from './menus';
+import { itemMenu } from './menus';
 import { capturePointer, createDoubleClick } from './pointer';
 import { useGeometry, useWorkspace } from './workspace';
 
@@ -122,11 +122,6 @@ export function ArrangementRow() {
     // Marking needs an unmarked Section under the pointer.
     const at = sourceAt(projection, beat);
     const unmarked = at?.songId === span.songId && doc.song.sections[sectionIndexAt(doc.song, at.sourceBeat)]?.type === null;
-    const index = doc.arrangement.items.filter((it) => {
-      const s = itemSpan(projection, it.id);
-      return s && (s.startBeat + s.endBeat) / 2 < beat;
-    }).length;
-    const reuse = addSectionEntries(ws, span.songId, index);
     return [
       { kind: 'heading', label: doc.song.title },
       {
@@ -139,7 +134,6 @@ export function ArrangementRow() {
           onSelect: () => at && dispatch({ type: 'section/mark', songId: span.songId, beat: at.sourceBeat, bars: NEW_SECTION_BARS, sectionType: type, idSeed: newId() }),
         })),
       },
-      { kind: 'submenu', label: t('item.repeatSectionHere'), disabled: reuse.length === 0, entries: reuse },
       { kind: 'separator' },
       { label: t('command.resetArrangement'), onSelect: () => cmd.resetArrangement(span.songId) },
     ];

@@ -8,7 +8,7 @@
  * boundary sits on a whole beat: bars by default, beats when snapping is
  * overridden (for pickups).
  */
-import { type DroneRegion, clampDroneRegions, cutDroneRegions, refitDroneRegions } from './drone';
+import { type DroneRegion, clampDroneRegions, copyDroneStretch, cutDroneRegions, refitDroneRegions, rippleDroneRegions } from './drone';
 import { type SectionType, defaultSectionName } from './sectionTypes';
 import { type TempoMap, type TempoSegment, beatAfterBars, beatToSec, secToBeat, segmentAt } from './tempo';
 import { sameMeter } from './meter';
@@ -318,7 +318,56 @@ export function rippleSectionEnd(song: Song, sectionId: SectionId, beat: number)
   const tempo = { ...song.tempo, segments };
   const endBeat = song.endBeat + delta;
   const sections = song.sections.map((s, j) => (j > i ? { ...s, startBeat: s.startBeat + delta } : s));
-  return { ...song, tempo, endBeat, durationSec: beatToSec(tempo, endBeat), sections };
+  const drones = song.droneRegions && { droneRegions: rippleDroneRegions(song.droneRegions, oldEnd, delta) };
+  return { ...song, tempo, endBeat, durationSec: beatToSec(tempo, endBeat), sections, ...drones };
+}
+
+/**
+ * Inserts a copy of a Section of a Song without a recording at source beat
+ * `at` (a Section boundary; right after the original by default): a new
+ * Section with the same type, name, length, and tempo, sharing nothing with
+ * the original. Sections, tempo changes, and the Song end after `at` move
+ * later. The Drone is not tied to Sections: by default it gets bars inserted
+ * at `at` (the region playing there stretches over the copy, and later regions
+ * move later); `copyDrone` copies the original's Drone right after it instead,
+ * so the Song sounds as it did when shared Sections are unlinked. Null for a
+ * Song with a recording, an `at` that is not a boundary, or a Song that would
+ * get too long.
+ */
+export function insertSectionCopy(song: Song, sectionId: SectionId, newSectionId: SectionId, options: { at?: number; copyDrone?: boolean } = {}): Song | null {
+  const i = sectionIndex(song, sectionId);
+  if (i < 0 || hasAudio(song)) return null;
+  const section = song.sections[i]!;
+  const start = section.startBeat;
+  const end = sectionEndBeat(song, i);
+  const at = options.at ?? end;
+  const length = end - start;
+  const boundary = at === song.endBeat || song.sections.some((s) => s.startBeat === at);
+  if (!boundary || song.endBeat + length > MAX_SONG_BEATS) return null;
+  const segs = song.tempo.segments;
+  // The copy plays the original's tempo changes; the tempo after it carries on as before.
+  const copied = [{ ...segmentAt(song.tempo, start), startBeat: at }, ...segs.filter((s) => s.startBeat > start && s.startBeat < end).map((s) => ({ ...s, startBeat: s.startBeat - start + at }))];
+  const after = [{ ...segmentAt(song.tempo, at), startBeat: at + length }, ...segs.filter((s) => s.startBeat > at).map((s) => ({ ...s, startBeat: s.startBeat + length }))];
+  const all = [...segs.filter((s) => s.startBeat < at), ...copied, ...after];
+  const segments = all.filter((s, k) => {
+    const prev = all[k - 1];
+    return !prev || prev.bpm !== s.bpm || !sameMeter(prev, s);
+  });
+  const tempo = { ...song.tempo, segments };
+  const sections = [
+    ...song.sections.filter((s) => s.startBeat < at),
+    { ...section, id: newSectionId, startBeat: at },
+    ...song.sections.filter((s) => s.startBeat >= at).map((s) => ({ ...s, startBeat: s.startBeat + length })),
+  ];
+  let n = 0;
+  const droneRegions =
+    song.droneRegions &&
+    (options.copyDrone && at === end
+      ? copyDroneStretch(song.droneRegions, start, end, () => `${newSectionId}.d${n++}`)
+      : rippleDroneRegions(song.droneRegions, at, length, at === song.startBeat));
+  const drones = droneRegions && { droneRegions };
+  const endBeat = song.endBeat + length;
+  return { ...song, tempo, sections, endBeat, durationSec: beatToSec(tempo, endBeat), ...drones };
 }
 
 /**

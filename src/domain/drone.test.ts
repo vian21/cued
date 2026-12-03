@@ -3,9 +3,11 @@ import { type Arrangement, emptyArrangement, insertItem, newItem, updateItem } f
 import {
   DEFAULT_DRONE_REGION_ID,
   addDroneRegion,
+  copyDroneStretch,
   droneRegionsOf,
   projectDroneRegions,
   removeDroneRegion,
+  rippleDroneRegions,
   updateDroneRegion,
 } from './drone';
 import { projectArrangement } from './projection';
@@ -106,17 +108,59 @@ describe('Drone regions in the Song', () => {
 });
 
 describe('editing Drone regions', () => {
-  it('materializes the default on the first edit, then clamps to neighbours and the Song', () => {
-    const added = addDroneRegion({ ...song, key: 'G' }, 'new', 4, null);
+  it('fills from where a key is dropped to the next Drone, whatever the Sections', () => {
+    // Inside the whole-Song pad, mid-Section: a key change from there to the end.
+    const added = addDroneRegion({ ...song, key: 'G' }, 'new', 6, 'D');
     expect(added.droneRegions).toEqual([
-      { id: DEFAULT_DRONE_REGION_ID, startBeat: 0, endBeat: 4, key: null },
-      { id: 'new', startBeat: 4, endBeat: 16, key: null },
+      { id: DEFAULT_DRONE_REGION_ID, startBeat: 0, endBeat: 6, key: null },
+      { id: 'new', startBeat: 6, endBeat: 16, key: 'D' },
     ]);
+    // Before it: fills up to the D, no further.
+    expect(addDroneRegion(added, 'e', 2, 'E').droneRegions?.map((r) => [r.startBeat, r.endBeat, r.key])).toEqual([
+      [0, 2, null],
+      [2, 6, 'E'],
+      [6, 16, 'D'],
+    ]);
+    // In a Song with no key nothing drones, so the bars count as empty: it fills to the end.
+    const noKey = addDroneRegion(song, 'd', 12, 'D');
+    expect(addDroneRegion(noKey, 'e', 4, 'E').droneRegions?.map((r) => [r.startBeat, r.endBeat, r.key])).toEqual([
+      [0, 4, null],
+      [4, 12, 'E'],
+      [12, 16, 'D'],
+    ]);
+  });
+
+  it('clamps a moved edge to the Song, and keeps a region a beat long', () => {
+    const added = addDroneRegion({ ...song, key: 'G' }, 'new', 10, null);
     const moved = updateDroneRegion(added, 'new', { startBeat: 12, endBeat: 99 });
     expect(moved.droneRegions?.[1]).toEqual({ id: 'new', startBeat: 12, endBeat: 16, key: null });
-    // It cannot cross the region before it, and stays at least one beat long.
-    expect(updateDroneRegion(moved, 'new', { startBeat: -10 }).droneRegions?.[1]).toMatchObject({ startBeat: 4, endBeat: 16 });
+    // It stays at least one beat long.
     expect(updateDroneRegion(moved, 'new', { endBeat: -10 }).droneRegions?.[1]).toMatchObject({ startBeat: 12, endBeat: 13 });
+  });
+
+  it('trims a neighbour an edge is moved into, and removes one it covers', () => {
+    const two = addDroneRegion({ ...song, key: 'G' }, 'new', 8, 'D');
+    // The boundary between them moves both ways.
+    expect(updateDroneRegion(two, 'new', { startBeat: 6 }).droneRegions).toMatchObject([{ startBeat: 0, endBeat: 6 }, { startBeat: 6, endBeat: 16 }]);
+    expect(updateDroneRegion(two, DEFAULT_DRONE_REGION_ID, { endBeat: 10 }).droneRegions).toMatchObject([{ startBeat: 0, endBeat: 10 }, { startBeat: 10, endBeat: 16 }]);
+    expect(updateDroneRegion(two, 'new', { startBeat: -10 }).droneRegions).toEqual([{ id: 'new', startBeat: 0, endBeat: 16, key: 'D' }]);
+  });
+
+  it('moves with a resized stretch, and copies with a copied one', () => {
+    const regions = [
+      { id: 'a', startBeat: 0, endBeat: 4, key: 'C' },
+      { id: 'b', startBeat: 4, endBeat: 8, key: 'D' },
+      { id: 'c', startBeat: 8, endBeat: 16, key: 'C' },
+    ];
+    // The stretch ending at 8 grows by 4: the region over its end grows, the rest move later.
+    expect(rippleDroneRegions(regions, 8, 4).map((r) => [r.id, r.startBeat, r.endBeat])).toEqual([['a', 0, 4], ['b', 4, 12], ['c', 12, 20]]);
+    // It shrinks by 6: what was removed goes.
+    expect(rippleDroneRegions(regions, 8, -6).map((r) => [r.id, r.startBeat, r.endBeat])).toEqual([['a', 0, 2], ['c', 2, 10]]);
+    // A copy of 0..8 inserted at 8 drones C then D, with regions of its own.
+    let n = 0;
+    const copied = copyDroneStretch(regions, 0, 8, () => `x${n++}`);
+    expect(copied.map((r) => [r.startBeat, r.endBeat, r.key])).toEqual([[0, 4, 'C'], [4, 8, 'D'], [8, 12, 'C'], [12, 16, 'D'], [16, 24, 'C']]);
+    expect(new Set(copied.map((r) => r.id)).size).toBe(copied.length);
   });
 
   it('deleting the last region leaves an explicit empty list', () => {
