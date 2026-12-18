@@ -14,7 +14,7 @@ import { CuedError } from '../errors';
 import { safeFileName } from '../export/fileNames';
 import { type ZipFile, buildZip, readZip } from '../export/zip';
 
-export const CUED_EXTENSION = '.cued';
+const CUED_EXTENSION = '.cued';
 const CUED_VERSION = 1;
 const AUDIO_DIR = 'audio/';
 

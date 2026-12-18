@@ -9,7 +9,6 @@ import { idFactory } from '../domain/project';
 import { type SetDoc, createSet } from '../domain/set';
 import { locale } from '../i18n';
 import { errorText, trackNames } from '../i18n/text';
-import { CUED_EXTENSION } from '../storage/cuedFile';
 import { type SetSummary, deleteSet, listSets, loadSet, saveSet } from '../storage/db';
 import { Icon } from './daw/icons';
 import { useContextMenu } from './daw/Menu';
@@ -58,7 +57,8 @@ export function StartScreen({ onOpen, onOpenFile }: { onOpen: (doc: SetDoc, isNe
       onOpen(doc, false);
     });
   const openFile = async () => {
-    const [file] = await pickFiles(CUED_EXTENSION, false);
+    // No accept filter: Safari hides .cued files when accept lists only an extension.
+    const [file] = await pickFiles('', false);
     if (file) onOpenFile(file);
   };
   const demo = () => void attempt(t('start.buildingDemo'), async () => onOpen(await createDemoSet(), true));
