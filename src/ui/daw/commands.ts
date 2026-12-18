@@ -264,7 +264,7 @@ export function commands(ws: Workspace) {
       return outBeat < (span.startBeat + span.endBeat) / 2 ? index : index + 1;
     },
     insertAudio: async (index = set.order.length, trackId?: string) => {
-      const files = (await pickFiles(AUDIO_ACCEPT)).filter(isAudioFile);
+      const files = (await pickFiles({ accept: AUDIO_ACCEPT })).filter(isAudioFile);
       if (files.length) await ws.insertFiles(files, index, trackId);
     },
     /** A Song without a recording, for arranging and singing along. Starts at the Set tempo and key. */

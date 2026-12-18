@@ -1,7 +1,7 @@
 /** The system file picker and downloads. */
 
-/** Opens the system file picker and resolves with the chosen files (none when cancelled). An empty `accept` shows all files. */
-export function pickFiles(accept: string, multiple = true): Promise<File[]> {
+/** Opens the system file picker and resolves with the chosen files (none when cancelled). No `accept` shows all files. */
+export function pickFiles({ accept, multiple = true }: { accept?: string; multiple?: boolean } = {}): Promise<File[]> {
   return new Promise((resolve) => {
     const input = document.createElement('input');
     input.type = 'file';

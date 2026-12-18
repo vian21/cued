@@ -58,7 +58,7 @@ export function StartScreen({ onOpen, onOpenFile }: { onOpen: (doc: SetDoc, isNe
     });
   const openFile = async () => {
     // No accept filter: Safari hides .cued files when accept lists only an extension.
-    const [file] = await pickFiles('', false);
+    const [file] = await pickFiles({ multiple: false });
     if (file) onOpenFile(file);
   };
   const demo = () => void attempt(t('start.buildingDemo'), async () => onOpen(await createDemoSet(), true));
